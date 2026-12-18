@@ -138,6 +138,7 @@ export default function RoomScreen() {
           meId={meId}
           winnerIds={state.winnerIds}
           roundsTotal={room.roundsTotal}
+          difficulty={room.difficulty}
           canHost={isAdmin}
         />
       )}

@@ -20,7 +20,7 @@ function PodiumSpot({ player, place }) {
   );
 }
 
-export default function Results({ players, meId, winnerIds, roundsTotal, canHost = false }) {
+export default function Results({ players, meId, winnerIds, roundsTotal, difficulty = null, canHost = false }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -39,12 +39,12 @@ export default function Results({ players, meId, winnerIds, roundsTotal, canHost
         ? `${winners[0].name} wins!`
         : `${winners.map((w) => w.name).join(' & ')} tie!`;
 
-  // Play again (admins only): a fresh room with the same number of rounds, you hosting.
+  // Play again (admins only): a fresh room with the same rounds and difficulty, you hosting.
   const playAgain = async () => {
     setBusy(true);
     setError(null);
     try {
-      const room = await createRoom(roundsTotal ?? undefined);
+      const room = await createRoom(roundsTotal ?? undefined, difficulty ?? undefined);
       navigate(`/room/${room.code}`);
     } catch (err) {
       setError(err.message);

@@ -1657,3 +1657,56 @@ a {
     animation: none !important;
   }
 }
+
+/* Admin create-room form: difficulty picker (segmented radio buttons). */
+.difficulty {
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.difficulty legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+.difficulty__options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: rgba(0, 0, 0, 0.18);
+}
+.difficulty__option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  color: var(--on-dark-soft);
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.difficulty__option input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.difficulty__option.is-on {
+  background: var(--lav);
+  color: var(--ink);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.2);
+}
+.difficulty__option:has(input:focus-visible) {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+.difficulty__hint {
+  margin: 8px 2px 0;
+  color: var(--on-dark-soft);
+  font-size: 0.82rem;
+  font-weight: 700;
+}

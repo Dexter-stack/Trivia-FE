@@ -4,9 +4,10 @@ import { useAuth } from '../auth/AuthContext';
 import { createRoom, joinRoom } from '../api/rooms';
 import Avatar from '../components/Avatar';
 import RejoinCard from '../components/RejoinCard';
+import { DEFAULT_DIFFICULTY, DIFFICULTIES, maxRoundsFor } from '../multiplayer/difficulty';
 
 const DEFAULT_ROUNDS = 10;
-const clampRounds = (n) => Math.max(1, Math.min(99, Math.round(Number(n) || 1)));
+const clampRounds = (n, max = 99) => Math.max(1, Math.min(max, Math.round(Number(n) || 1)));
 
 const cleanCode = (value) => value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 
@@ -17,6 +18,13 @@ export default function HomeScreen() {
   const [busy, setBusy] = useState(null); // 'create' | 'join' | null
   const [error, setError] = useState(null);
   const [rounds, setRounds] = useState(DEFAULT_ROUNDS);
+  const [difficulty, setDifficulty] = useState(DEFAULT_DIFFICULTY);
+  const maxRounds = maxRoundsFor(difficulty);
+  const clamp = (n) => clampRounds(n, maxRounds);
+  const pickDifficulty = (value) => {
+    setDifficulty(value);
+    setRounds((r) => clampRounds(r, maxRoundsFor(value)));
+  };
   const [createError, setCreateError] = useState(null);
   const isAdmin = Boolean(user?.is_admin);
 
@@ -30,7 +38,7 @@ export default function HomeScreen() {
       navigate(`/room/${room.code}`);
     } catch (err) {
       // e.g. 422 "There are only 15 puzzles, so a match can have at most 15 rounds."
-      showError(err.errors?.rounds?.[0] ?? err.message);
+      showError(err.errors?.rounds?.[0] ?? err.errors?.difficulty?.[0] ?? err.message);
       setBusy(null);
     }
   };
@@ -93,6 +101,26 @@ export default function HomeScreen() {
             <p className="subtitle" style={{ textAlign: 'left', margin: '4px 0 14px' }}>
               You run the game; up to 20 players join with your code and race on the same puzzles.
             </p>
+            <fieldset className="difficulty">
+              <legend className="rounds-picker__label">Difficulty</legend>
+              <div className="difficulty__options">
+                {DIFFICULTIES.map((d) => (
+                  <label key={d.value} className={`difficulty__option${difficulty === d.value ? ' is-on' : ''}`}>
+                    <input
+                      type="radio"
+                      name="difficulty"
+                      value={d.value}
+                      checked={difficulty === d.value}
+                      onChange={() => pickDifficulty(d.value)}
+                    />
+                    <span className="difficulty__name">{d.label}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="difficulty__hint">
+                {DIFFICULTIES.find((d) => d.value === difficulty).hint} · up to {maxRounds} rounds
+              </p>
+            </fieldset>
             <div className="rounds-picker">
               <label className="rounds-picker__label" htmlFor="rounds">
                 Rounds
@@ -102,7 +130,7 @@ export default function HomeScreen() {
                   type="button"
                   className="btn btn--panel btn--small"
                   aria-label="Fewer rounds"
-                  onClick={() => setRounds((r) => clampRounds(r - 1))}
+                  onClick={() => setRounds((r) => clamp(r - 1))}
                   disabled={rounds <= 1}
                 >
                   −
@@ -112,15 +140,17 @@ export default function HomeScreen() {
                   type="number"
                   inputMode="numeric"
                   min="1"
+                  max={maxRounds}
                   value={rounds}
-                  onChange={(e) => setRounds(e.target.value === '' ? '' : clampRounds(e.target.value))}
-                  onBlur={() => setRounds((r) => clampRounds(r))}
+                  onChange={(e) => setRounds(e.target.value === '' ? '' : clamp(e.target.value))}
+                  onBlur={() => setRounds((r) => clamp(r))}
                 />
                 <button
                   type="button"
                   className="btn btn--panel btn--small"
                   aria-label="More rounds"
-                  onClick={() => setRounds((r) => clampRounds(r + 1))}
+                  onClick={() => setRounds((r) => clamp(r + 1))}
+                  disabled={rounds >= maxRounds}
                 >
                   +
                 </button>
@@ -134,7 +164,7 @@ export default function HomeScreen() {
             <button
               type="button"
               className="btn btn--green btn--big btn--block"
-              onClick={() => run('create', () => createRoom(clampRounds(rounds)))}
+              onClick={() => run('create', () => createRoom(clamp(rounds), difficulty))}
               disabled={busy !== null}
             >
               {busy === 'create' ? 'Creating…' : 'Create room'}

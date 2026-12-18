@@ -59,6 +59,7 @@ export function toRoom(room, receivedAt = Date.now()) {
     maxPlayers: r.max_players ?? 20,
     roundsTotal: r.rounds_total ?? null,
     roundSeconds: r.round_seconds ?? null,
+    difficulty: r.difficulty ?? null, // beginner | standard | mixed
     players: (unwrap(r.players) ?? []).map(toPlayer),
     currentRound: r.current_round ? toRound(r.current_round, receivedAt) : null,
   };

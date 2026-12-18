@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchRoomState, joinAsGuest, joinRoom, leaveRoom } from './rooms';
+import { createRoom, fetchRoomState, joinAsGuest, joinRoom, leaveRoom } from './rooms';
 import { setToken } from './token';
 import { player, serverRoom, serverRound, serverState } from '../test/serverFixtures';
 
@@ -73,5 +73,22 @@ describe('joinAsGuest', () => {
   it('turns a 404 into a PIN message', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(404, { message: 'Not Found' })));
     await expect(joinAsGuest('ZZZ999', 'Sam')).rejects.toMatchObject({ status: 404, message: 'No game found with that PIN.' });
+  });
+});
+
+describe('createRoom', () => {
+  it('sends rounds and difficulty, and reads the difficulty back', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json(201, { data: serverRoom({ players: [], difficulty: 'mixed', rounds_total: 20 }) }));
+    vi.stubGlobal('fetch', fetchMock);
+    const room = await createRoom(20, 'mixed');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ rounds: 20, difficulty: 'mixed' });
+    expect(room.difficulty).toBe('mixed');
+  });
+
+  it('sends no body when no options are given', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json(201, { data: serverRoom({ players: [] }) }));
+    vi.stubGlobal('fetch', fetchMock);
+    await createRoom();
+    expect(fetchMock.mock.calls[0][1].body).toBeUndefined();
   });
 });

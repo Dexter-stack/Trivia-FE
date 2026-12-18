@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import QrCode from '../components/QrCode';
+import { DIFFICULTY_LABELS } from './difficulty';
 
 // Rebus bits drifting in the background (decoration only).
 const FLOATERS = ['🐻', 'B=W', '4', 'U', '📦', "'", '🐝', '2', '✏️', 'X=N', '🌙', '?'];
@@ -95,6 +96,7 @@ export default function HostLobby({ room, onStart, onLeave }) {
           Back to home
         </button>
         <span className="stage__meta">
+          {room.difficulty && `${DIFFICULTY_LABELS[room.difficulty] ?? room.difficulty} · `}
           {room.roundsTotal} rounds · {room.roundSeconds} sec each
         </span>
         <span className="stage__count" aria-label={`${room.players.length} of ${room.maxPlayers} players`}>

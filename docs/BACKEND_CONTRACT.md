@@ -102,7 +102,7 @@ These return `RoomResource` as currently built:
 
 | Endpoint | Frontend use |
 |---|---|
-| `POST /api/rooms` | Create button. Expects 201 with the room. |
+| `POST /api/rooms` | Create button (admins only). Optional body `{ "rounds", "difficulty": "beginner" \| "standard" \| "mixed" }`; the picker defaults to Beginner and caps rounds at 15 / 15 / 30. Expects 201 with the room, which includes `difficulty`. A 422 on `errors.rounds` or `errors.difficulty` shows under the form. Play Again reuses the room's rounds and difficulty. |
 | `POST /api/rooms/{code}/guest` | No-login join screen (Game PIN + Your name). **No auth header.** Request: `{ "name" }`. 201: `{ "data": { "token", "user": { id, name, is_admin: false, is_guest: true }, "room" } }`. The token becomes the session; the guest then uses `/join`, `/state`, `/answer`, `/leave` and channel auth for that room only. 404 shows "No game found with that PIN."; 422 `errors.name` shows under the name field (taken, blank, too long); other 422 messages (started, full) and 429 show below the form. |
 | `POST /api/rooms/{code}/join` | Join button, **every time the room page loads, and after every WebSocket reconnect.** |
 | `POST /api/rooms/{code}/start` | Host's Start button. The response should include `current_round` so the host enters round 1 straight away. |

@@ -78,7 +78,7 @@ describe('home', () => {
     await user.click(screen.getByRole('button', { name: 'More rounds' }));
     await user.click(screen.getByRole('button', { name: 'More rounds' }));
     await user.click(screen.getByRole('button', { name: 'Create room' }));
-    expect(roomsApi.createRoom).toHaveBeenCalledWith(12);
+    expect(roomsApi.createRoom).toHaveBeenCalledWith(12, 'beginner');
 
     expect(await screen.findByLabelText('Game PIN A B C 2 3 4')).toBeInTheDocument();
     expect(screen.getByText("You're hosting")).toBeInTheDocument();
@@ -90,15 +90,41 @@ describe('home', () => {
   it("shows the server's rounds limit", async () => {
     const user = userEvent.setup();
     signIn(host);
-    const msg = 'There are only 15 puzzles, so a match can have at most 15 rounds.';
+    const msg = 'There are only 18 puzzles at this difficulty, so a match can have at most 18 rounds.';
     roomsApi.createRoom.mockRejectedValue(new ApiError(msg, 422, { rounds: [msg] }));
     renderApp('/');
-    const input = await screen.findByLabelText('Rounds');
+    await user.click(await screen.findByRole('radio', { name: 'Mixed' }));
+    const input = screen.getByLabelText('Rounds');
     await user.clear(input);
     await user.type(input, '20');
     await user.click(screen.getByRole('button', { name: 'Create room' }));
-    expect(roomsApi.createRoom).toHaveBeenCalledWith(20);
+    expect(roomsApi.createRoom).toHaveBeenCalledWith(20, 'mixed');
     expect(await screen.findByRole('alert')).toHaveTextContent(msg);
+  });
+
+  it('caps rounds at the chosen difficulty and sends it, defaulting to Beginner', async () => {
+    const user = userEvent.setup();
+    signIn(host);
+    roomsApi.createRoom.mockResolvedValue(toRoom(serverRoom({ players: [], difficulty: 'standard', rounds_total: 15 })));
+    mockHostedRoom(serverRoom({ players: [], difficulty: 'standard', rounds_total: 15 }));
+    renderApp('/');
+
+    expect(await screen.findByRole('radio', { name: 'Beginner' })).toBeChecked();
+    expect(screen.getByText(/up to 15 rounds/)).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Mixed' }));
+    expect(screen.getByText(/up to 30 rounds/)).toBeInTheDocument();
+    const input = screen.getByLabelText('Rounds');
+    await user.clear(input);
+    await user.type(input, '25');
+    expect(input).toHaveValue(25);
+    // Switching to a smaller set brings the rounds down to its size
+    await user.click(screen.getByRole('radio', { name: 'Standard' }));
+    expect(input).toHaveValue(15);
+    expect(screen.getByRole('button', { name: 'More rounds' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Create room' }));
+    expect(roomsApi.createRoom).toHaveBeenCalledWith(15, 'standard');
+    expect(await screen.findByText(/Standard · 15 rounds/)).toBeInTheDocument();
   });
 
   it('players cannot create rooms', async () => {
@@ -463,8 +489,8 @@ describe('admin host', () => {
   it('starts once a player joins, then watches the round without answering', async () => {
     const user = userEvent.setup();
     signIn(host);
-    mockHostedRoom(serverRoom({ players: [] }));
-    roomsApi.startRoom.mockResolvedValue(toRoom(serverRoom({ status: 'playing', current_round: serverRound(1) })));
+    mockHostedRoom(serverRoom({ players: [], difficulty: 'mixed' }));
+    roomsApi.startRoom.mockResolvedValue(toRoom(serverRoom({ status: 'playing', difficulty: 'mixed', current_round: serverRound(1) })));
     renderApp('/room/ABC234');
 
     const start = await screen.findByRole('button', { name: 'Start Game' });
@@ -498,7 +524,10 @@ describe('admin host', () => {
     emit('MatchEnded', events.matchEnded([player(2, 'Bob', 95), player(1, 'Ann', 0)], [2]));
     expect(screen.getByRole('heading', { name: 'Bob wins!' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Your result' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Play Again' })).toBeInTheDocument();
+    // Play Again keeps the rounds and difficulty
+    roomsApi.createRoom.mockResolvedValue(toRoom(serverRoom({ code: 'NEW234', players: [] })));
+    await user.click(screen.getByRole('button', { name: 'Play Again' }));
+    expect(roomsApi.createRoom).toHaveBeenCalledWith(10, 'mixed');
   });
 
   it('reconnects with /state only, and goes home without leaving the room', async () => {
