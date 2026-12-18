@@ -1,0 +1,188 @@
+// The ONLY place that knows the server's payload shapes. Everything else uses
+// the client models returned here, so a backend shape change is a one-file fix.
+//
+// REST shapes come from Trivia-BE resources (RoomResource, RoundResource,
+// RoomPlayerResource). Broadcast payloads are not built on the backend yet;
+// EVENT_ADAPTERS below documents what the client expects for each event.
+
+const MODES = { target_word: 'word', complete_sentence: 'sentence' };
+const unwrap = (x) => (x && typeof x === 'object' && 'data' in x ? x.data : x);
+const time = (iso) => (iso ? Date.parse(iso) : NaN);
+
+/** Server tile { id, type: emoji|letter|number|word, value } -> UI tile. */
+export function toTile(tile) {
+  return {
+    id: String(tile.id),
+    type: tile.type === 'emoji' ? 'object' : tile.type,
+    display: String(tile.value),
+  };
+}
+
+export function toPlayer(player) {
+  const p = unwrap(player);
+  return {
+    id: p.user_id ?? p.id,
+    name: p.name ?? 'Player',
+    score: Number(p.score) || 0,
+    connected: p.connected ?? true,
+  };
+}
+
+/**
+ * @param {object} round      RoundResource
+ * @param {number} receivedAt client clock (ms) when the payload arrived
+ */
+export function toRound(round, receivedAt = Date.now()) {
+  const r = unwrap(round);
+  const serverNow = time(r.server_time);
+  return {
+    id: `round-${r.number}`,
+    number: Number(r.number),
+    mode: MODES[r.puzzle.mode] ?? 'word',
+    category: r.puzzle.category,
+    prompt: r.puzzle.prompt ?? null,
+    tiles: (r.puzzle.tiles ?? []).map(toTile),
+    startsAt: time(r.starts_at),
+    endsAt: time(r.ends_at),
+    // Add to Date.now() to get server time. Lets the countdown follow the
+    // server deadline even when the device clock is wrong.
+    clockOffset: Number.isNaN(serverNow) ? 0 : serverNow - receivedAt,
+  };
+}
+
+export function toRoom(room, receivedAt = Date.now()) {
+  const r = unwrap(room);
+  return {
+    code: r.code,
+    status: r.status, // lobby | playing | finished
+    hostId: r.host_id,
+    maxPlayers: r.max_players ?? 20,
+    roundsTotal: r.rounds_total ?? null,
+    roundSeconds: r.round_seconds ?? null,
+    players: (unwrap(r.players) ?? []).map(toPlayer),
+    currentRound: r.current_round ? toRound(r.current_round, receivedAt) : null,
+  };
+}
+
+// Player lists arrive as `scoreboard` (Trivia-BE) or `players`.
+/**
+ * GET /api/rooms/{code}/state (Trivia-BE RoomStateService) -> a snapshot the
+ * reducer can rebuild the whole screen from. The server decides the phase:
+ * a round can end early (everyone solved it), so the client must not guess
+ * from the clock.
+ *   { phase: lobby|round|intermission|finished, room: {...}, players,
+ *     round, round_results, next_round_at, winner_ids, me, server_time }
+ */
+const PHASES = { lobby: 'lobby', round: 'round', intermission: 'between', finished: 'finished' };
+
+/**
+ * The ended round's answer, sent in /state to the admin host only (null for
+ * players and while a round is live): { text, tile_ids } in solution order.
+ */
+export function toAnswer(answer, roundNumber) {
+  if (!answer || roundNumber == null) return null;
+  const tileIds = Array.isArray(answer.tile_ids) ? answer.tile_ids.map(String) : [];
+  const text = typeof answer.text === 'string' && answer.text.trim() ? answer.text.trim() : null;
+  if (!text && tileIds.length === 0) return null;
+  return { round: roundNumber, text, tileIds };
+}
+
+export function toRoomState(body, receivedAt = Date.now()) {
+  const s = unwrap(body);
+  const room = toRoom({ ...s.room, players: s.players ?? [] }, receivedAt);
+  const round = s.round ? toRound(s.round, receivedAt) : null;
+  room.currentRound = round;
+
+  const phase = PHASES[s.phase] ?? 'lobby';
+  const results = (s.round_results ?? []).map((r) => ({
+    userId: r.user_id,
+    correct: Boolean(r.correct),
+    points: Number(r.points) || 0,
+  }));
+  const me = s.me ?? {};
+
+  return {
+    phase,
+    room,
+    round,
+    intermission:
+      phase === 'between' && round
+        ? {
+            round: round.number,
+            nextRoundAt: s.next_round_at ? Date.parse(s.next_round_at) : null,
+            isLastRound: room.roundsTotal != null && round.number >= room.roundsTotal,
+            results,
+          }
+        : null,
+    winnerIds: s.winner_ids ?? null,
+    answer: toAnswer(s.answer, round?.number),
+    // The admin host watches without playing (is_player false); older servers had no is_player.
+    viewer: { isHost: Boolean(me.is_host), isPlayer: me.is_player ?? true },
+    // What this player did in the current (or just-ended) round.
+    me: round
+      ? { round: round.number, solved: Boolean(me.answered_correctly), points: Number(me.round_points) || 0 }
+      : null,
+  };
+}
+
+const playersFrom = (e) => {
+  const list = e?.scoreboard ?? e?.players;
+  return list ? unwrap(list).map(toPlayer) : undefined;
+};
+const roundNumber = (e) => Number(e?.round?.number ?? e?.round_number ?? e?.round);
+const optionalTime = (iso) => (iso ? Date.parse(iso) : null);
+
+/**
+ * Broadcast event -> reducer action, for presence channel `room.{code}`.
+ * Payloads as sent by Trivia-BE (app/Services, app/Support/GamePayloads.php):
+ *   PlayerJoined       { player, rejoined, players_count }
+ *   PlayerLeft         { user_id, removed, host_id, players_count }
+ *   MatchStarted       { rounds_total, round_seconds, scoreboard }
+ *   RoundStarted       { rounds_total, round: RoundResource }
+ *   AnswerResult       { round, user_id, name, correct, points }   (correct answers only)
+ *   ScoreboardUpdated  { scoreboard }
+ *   RoundEnded         { round, is_last_round, next_round_at, results: [{ user_id, correct, points }], scoreboard }
+ *   MatchEnded         { scoreboard, winner_ids }
+ * Events are sent with broadcastAs() = class name, so they are listened to as ".Name".
+ */
+export const EVENT_ADAPTERS = {
+  PlayerJoined: (e) => ({ type: 'PLAYER_JOINED', player: toPlayer(e.player ?? e) }),
+  PlayerLeft: (e) => ({
+    type: 'PLAYER_LEFT',
+    id: e.user_id ?? e.player?.user_id ?? e.id,
+    removed: typeof e.removed === 'boolean' ? e.removed : undefined,
+    hostId: e.host_id ?? undefined,
+  }),
+  MatchStarted: (e) => ({
+    type: 'MATCH_STARTED',
+    patch: {
+      ...(e.rounds_total != null && { roundsTotal: e.rounds_total }),
+      ...(e.round_seconds != null && { roundSeconds: e.round_seconds }),
+    },
+    players: playersFrom(e),
+  }),
+  RoundStarted: (e, now) => ({
+    type: 'ROUND_STARTED',
+    round: toRound(e.round ?? e, now),
+    roundsTotal: e.rounds_total ?? undefined,
+  }),
+  AnswerResult: (e) => ({
+    type: 'ANSWER_RESULT',
+    userId: e.user_id,
+    round: roundNumber(e),
+    correct: Boolean(e.correct),
+  }),
+  ScoreboardUpdated: (e) => ({ type: 'SCOREBOARD_UPDATED', players: playersFrom(e) ?? [] }),
+  RoundEnded: (e) => ({
+    type: 'ROUND_ENDED',
+    round: roundNumber(e),
+    players: playersFrom(e),
+    isLastRound: Boolean(e.is_last_round),
+    nextRoundAt: optionalTime(e.next_round_at),
+    results: (e.results ?? []).map((r) => ({ userId: r.user_id, correct: Boolean(r.correct), points: Number(r.points) || 0 })),
+  }),
+  MatchEnded: (e) => ({ type: 'MATCH_ENDED', players: playersFrom(e), winnerIds: e.winner_ids ?? null }),
+};
+
+/** Presence channel members are whatever the channel auth callback returns. */
+export const memberId = (member) => member?.id ?? member?.user_id;

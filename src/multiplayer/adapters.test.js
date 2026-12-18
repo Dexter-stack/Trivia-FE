@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import { EVENT_ADAPTERS, toAnswer, toRoom, toRoomState, toRound, toTile } from './adapters';
+import { events, player, serverRoom, serverRound, serverState } from '../test/serverFixtures';
+
+describe('adapters', () => {
+  it('maps server tiles to UI tiles', () => {
+    expect(toTile({ id: 'x1', type: 'emoji', value: '🐻' })).toEqual({ id: 'x1', type: 'object', display: '🐻' });
+    expect(toTile({ id: 'x2', type: 'letter', value: 'B=W' })).toEqual({ id: 'x2', type: 'letter', display: 'B=W' });
+  });
+
+  it('maps a round, its mode, and the server clock offset', () => {
+    const raw = serverRound(3);
+    raw.puzzle.mode = 'complete_sentence';
+    const receivedAt = Date.parse(raw.server_time) - 5000; // device clock 5s behind
+    const round = toRound({ data: raw }, receivedAt);
+    expect(round).toMatchObject({ id: 'round-3', number: 3, mode: 'sentence', category: 'Category 3' });
+    expect(round.endsAt).toBe(Date.parse(raw.ends_at));
+    expect(round.clockOffset).toBe(5000);
+    expect(round.tiles).toHaveLength(3);
+  });
+
+  it('maps a room with players and the live round', () => {
+    const room = toRoom(serverRoom({ status: 'playing', current_round: serverRound(1) }));
+    expect(room).toMatchObject({ code: 'ABC234', status: 'playing', hostId: 9, maxPlayers: 20, roundsTotal: 10 });
+    expect(room.players[0]).toEqual({ id: 1, name: 'Ann', score: 0, connected: true });
+    expect(room.currentRound.number).toBe(1);
+  });
+
+  it('maps every Trivia-BE event payload to an action', () => {
+    expect(EVENT_ADAPTERS.PlayerJoined(events.playerJoined(player(3, 'Cy')))).toEqual({
+      type: 'PLAYER_JOINED',
+      player: { id: 3, name: 'Cy', score: 0, connected: true },
+    });
+    expect(EVENT_ADAPTERS.PlayerLeft(events.playerLeft(3, { removed: false, host_id: 2 }))).toEqual({
+      type: 'PLAYER_LEFT',
+      id: 3,
+      removed: false,
+      hostId: 2,
+    });
+    expect(EVENT_ADAPTERS.MatchStarted(events.matchStarted([player(1, 'Ann')]))).toEqual({
+      type: 'MATCH_STARTED',
+      patch: { roundsTotal: 10, roundSeconds: 30 },
+      players: [{ id: 1, name: 'Ann', score: 0, connected: true }],
+    });
+    const started = EVENT_ADAPTERS.RoundStarted(events.roundStarted(2), Date.now());
+    expect(started).toMatchObject({ type: 'ROUND_STARTED', roundsTotal: 10, round: { number: 2 } });
+    expect(EVENT_ADAPTERS.AnswerResult(events.answerResult(2, 2))).toEqual({
+      type: 'ANSWER_RESULT',
+      userId: 2,
+      round: 2,
+      correct: true,
+    });
+    expect(EVENT_ADAPTERS.ScoreboardUpdated(events.scoreboardUpdated([player(2, 'Bob', 90)])).players[0].score).toBe(90);
+
+    const ended = EVENT_ADAPTERS.RoundEnded(
+      events.roundEnded(2, [player(2, 'Bob', 90)], { results: [{ user_id: 2, correct: true, points: 90 }], isLast: true }),
+    );
+    expect(ended).toMatchObject({
+      type: 'ROUND_ENDED',
+      round: 2,
+      isLastRound: true,
+      results: [{ userId: 2, correct: true, points: 90 }],
+      players: [{ id: 2, score: 90 }],
+    });
+    expect(ended.nextRoundAt).toBeGreaterThan(Date.now());
+
+    expect(EVENT_ADAPTERS.MatchEnded(events.matchEnded([player(1, 'Ann', 300)], [1]))).toMatchObject({
+      type: 'MATCH_ENDED',
+      winnerIds: [1],
+      players: [{ id: 1, score: 300 }],
+    });
+  });
+
+  describe('toRoomState (GET /state)', () => {
+    it('maps a lobby', () => {
+      const snap = toRoomState(serverState(serverRoom()));
+      expect(snap).toMatchObject({ phase: 'lobby', round: null, intermission: null, me: null, winnerIds: null });
+      expect(snap.room).toMatchObject({ code: 'ABC234', hostId: 9, players: [{ id: 1 }, { id: 2 }], currentRound: null });
+      expect(snap.viewer).toEqual({ isHost: false, isPlayer: true });
+    });
+
+    it("tells the admin host (not a player) apart, and defaults older servers to player", () => {
+      expect(toRoomState(serverState(serverRoom(), { meId: 9 })).viewer).toEqual({ isHost: true, isPlayer: false });
+      const legacy = serverState(serverRoom());
+      delete legacy.data.me.is_player;
+      expect(toRoomState(legacy).viewer).toEqual({ isHost: false, isPlayer: true });
+    });
+
+    it('maps an open round and what I did in it', () => {
+      const raw = serverRoom({ status: 'playing', current_round: serverRound(3) });
+      const snap = toRoomState(serverState(raw, { me: { answered_correctly: true, round_points: 85, attempts: 2 } }));
+      expect(snap).toMatchObject({ phase: 'round', round: { number: 3, mode: 'word' }, me: { round: 3, solved: true, points: 85 } });
+      expect(snap.room.currentRound.number).toBe(3);
+    });
+
+    it('maps the intermission to the between-rounds screen', () => {
+      const raw = serverRoom({ status: 'playing', rounds_total: 5, current_round: serverRound(5) });
+      const at = '2026-06-01T12:00:35.000000Z';
+      const snap = toRoomState(
+        serverState(raw, { phase: 'intermission', nextRoundAt: at, roundResults: [{ user_id: 2, correct: true, points: 100 }] }),
+      );
+      expect(snap.phase).toBe('between');
+      expect(snap.intermission).toEqual({
+        round: 5,
+        nextRoundAt: Date.parse(at),
+        isLastRound: true,
+        results: [{ userId: 2, correct: true, points: 100 }],
+      });
+    });
+
+    it('maps a finished match with winners', () => {
+      const snap = toRoomState(serverState(serverRoom({ status: 'finished' }), { winnerIds: [2] }));
+      expect(snap).toMatchObject({ phase: 'finished', round: null, winnerIds: [2] });
+    });
+  });
+});
+
+describe('toAnswer', () => {
+  it('maps the host-only answer and tags it with the round', () => {
+    expect(toAnswer({ text: ' WEAR ', tile_ids: ['a', 'b'] }, 3)).toEqual({ round: 3, text: 'WEAR', tileIds: ['a', 'b'] });
+    expect(toAnswer(null, 3)).toBeNull();
+    expect(toAnswer({ text: '', tile_ids: [] }, 3)).toBeNull();
+    expect(toAnswer({ text: 'WEAR' }, null)).toBeNull();
+  });
+});

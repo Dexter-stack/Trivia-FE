@@ -1,0 +1,628 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { renderApp } from '../test/renderApp';
+import { setToken } from '../api/token';
+import { ApiError } from '../api/client';
+import { toRoom, toRoomState } from '../multiplayer/adapters';
+import { createFakeEcho } from '../test/fakeEcho';
+import { HOST_ID, events, host, player, serverRoom, serverRound, serverState } from '../test/serverFixtures';
+import { jsonResponse } from '../test/fakeFetch';
+import * as authApi from '../api/auth';
+import * as roomsApi from '../api/rooms';
+
+vi.mock('../api/auth', () => ({ login: vi.fn(), fetchMe: vi.fn(), logout: vi.fn() }));
+vi.mock('../api/rooms', () => ({
+  createRoom: vi.fn(),
+  joinRoom: vi.fn(),
+  startRoom: vi.fn(),
+  fetchRoomState: vi.fn(),
+  leaveRoom: vi.fn(),
+  joinAsGuest: vi.fn(),
+}));
+
+let echo;
+let echoError = null;
+vi.mock('../realtime/echo', () => ({
+  getEcho: () => {
+    if (echoError) throw echoError;
+    return echo;
+  },
+  disconnectEcho: () => {},
+}));
+
+const CH = 'room.ABC234';
+const emit = (event, payload) => act(() => echo.emit(CH, event, payload));
+
+const snapshot = (raw, opts) => toRoomState(serverState(raw, opts));
+
+/** The room as both join (RoomResource) and GET /state (RoomStateService) return it. */
+function mockRoom(raw, stateOpts) {
+  roomsApi.joinRoom.mockResolvedValue(toRoom(raw));
+  roomsApi.fetchRoomState.mockResolvedValue(snapshot(raw, stateOpts));
+}
+
+/** The admin host only ever reads /state (never /join). */
+function mockHostedRoom(raw, stateOpts) {
+  roomsApi.fetchRoomState.mockResolvedValue(snapshot(raw, { meId: HOST_ID, ...stateOpts }));
+}
+
+function signIn(me = { id: 1, name: 'Ann' }) {
+  setToken('tok');
+  authApi.fetchMe.mockResolvedValue(me);
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  echo = createFakeEcho();
+  echoError = null;
+  vi.stubEnv('VITE_API_URL', 'https://api.test');
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  setToken(null);
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe('home', () => {
+  it('admins create a room with a chosen number of rounds and host it without joining', async () => {
+    const user = userEvent.setup();
+    signIn(host);
+    const raw = serverRoom({ players: [], rounds_total: 12 });
+    roomsApi.createRoom.mockResolvedValue(toRoom(raw));
+    mockHostedRoom(raw);
+    renderApp('/');
+
+    expect(await screen.findByLabelText('Rounds')).toHaveValue(10);
+    await user.click(screen.getByRole('button', { name: 'More rounds' }));
+    await user.click(screen.getByRole('button', { name: 'More rounds' }));
+    await user.click(screen.getByRole('button', { name: 'Create room' }));
+    expect(roomsApi.createRoom).toHaveBeenCalledWith(12);
+
+    expect(await screen.findByLabelText('Game PIN A B C 2 3 4')).toBeInTheDocument();
+    expect(screen.getByText("You're hosting")).toBeInTheDocument();
+    expect(screen.getByText('No players yet. Share the PIN above.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start Game' })).toBeDisabled();
+    expect(roomsApi.joinRoom).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's rounds limit", async () => {
+    const user = userEvent.setup();
+    signIn(host);
+    const msg = 'There are only 15 puzzles, so a match can have at most 15 rounds.';
+    roomsApi.createRoom.mockRejectedValue(new ApiError(msg, 422, { rounds: [msg] }));
+    renderApp('/');
+    const input = await screen.findByLabelText('Rounds');
+    await user.clear(input);
+    await user.type(input, '20');
+    await user.click(screen.getByRole('button', { name: 'Create room' }));
+    expect(roomsApi.createRoom).toHaveBeenCalledWith(20);
+    expect(await screen.findByRole('alert')).toHaveTextContent(msg);
+  });
+
+  it('players cannot create rooms', async () => {
+    signIn();
+    renderApp('/');
+    expect(await screen.findByText(/Ask your host for the room code/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create room' })).not.toBeInTheDocument();
+  });
+
+  it('joins by code (cleaned to upper case) and shows join errors', async () => {
+    const user = userEvent.setup();
+    signIn();
+    roomsApi.joinRoom.mockRejectedValueOnce(new ApiError('This room is full.', 422));
+    renderApp('/');
+
+    await user.type(await screen.findByLabelText('Room code'), 'abc-234');
+    expect(screen.getByLabelText('Room code')).toHaveValue('ABC234');
+    await user.click(screen.getByRole('button', { name: 'Join room' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('This room is full.');
+    expect(roomsApi.joinRoom).toHaveBeenCalledWith('ABC234');
+  });
+});
+
+describe('room', () => {
+  it('plays a full match: lobby, live round, intermission, next round, results', async () => {
+    const user = userEvent.setup();
+    signIn();
+    mockRoom(serverRoom());
+    const fetchMock = jsonResponse(200, { data: { round: 1, correct: true, points: 92, score: 92 } });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderApp('/room/abc234');
+
+    // Lobby
+    expect(await screen.findByLabelText('2 of 20 players')).toBeInTheDocument();
+    emit('PlayerJoined', events.playerJoined(player(3, 'Cy')));
+    expect(screen.getByLabelText('3 of 20 players')).toBeInTheDocument();
+
+    // Players can't start: the host does, and the match arrives by events
+    expect(screen.queryByRole('button', { name: 'Start Game' })).not.toBeInTheDocument();
+    emit('MatchStarted', events.matchStarted([player(1, 'Ann'), player(2, 'Bob'), player(3, 'Cy')]));
+    emit('RoundStarted', events.roundStarted(1));
+    expect(await screen.findByText('Category 1')).toBeInTheDocument();
+    expect(screen.getByText('Round 1 of 10')).toBeInTheDocument();
+    expect(screen.getByRole('timer')).toHaveTextContent(/^(29|30)$/);
+    expect(screen.queryByRole('button', { name: 'Hint' })).not.toBeInTheDocument();
+
+    // Another player solves it
+    emit('AnswerResult', events.answerResult(2, 1));
+    expect(screen.getByText('1 player has solved it')).toBeInTheDocument();
+
+    // I answer: 🐻 then B=W, checked by the server
+    const bank = within(screen.getByRole('region', { name: 'Tile bank' }));
+    await user.click(bank.getByRole('button', { name: '🐻' }));
+    await user.click(bank.getByRole('button', { name: 'B=W' }));
+    await user.click(screen.getByRole('button', { name: 'Check Answer' }));
+    expect(await screen.findByText('Correct! +92')).toBeInTheDocument();
+    expect(screen.getByLabelText('Total score 92')).toBeInTheDocument();
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://api.test/api/rooms/ABC234/answer');
+    expect(JSON.parse(init.body)).toEqual({ tile_ids: ['a1', 'b1'] });
+    expect(init.headers.Authorization).toBe('Bearer tok');
+
+    // Round ends: my result, the next-round countdown, and the live scoreboard
+    const scoreboard = [player(1, 'Ann', 92), player(2, 'Bob', 80), player(3, 'Cy', 0)];
+    emit(
+      'RoundEnded',
+      events.roundEnded(1, scoreboard, {
+        results: [
+          { user_id: 1, correct: true, points: 92 },
+          { user_id: 2, correct: true, points: 80 },
+          { user_id: 3, correct: false, points: 0 },
+        ],
+      }),
+    );
+    expect(screen.getByRole('heading', { name: 'Round 1 results' })).toBeInTheDocument();
+    expect(screen.getByText('2 of 3 solved')).toBeInTheDocument();
+    expect(screen.getByText('Fastest: Ann')).toBeInTheDocument();
+    expect(screen.getByText('You got it! +92')).toBeInTheDocument();
+    expect(screen.getByText("You're in 1st place")).toBeInTheDocument();
+    expect(screen.getByText('Next round starts in')).toHaveTextContent(/Next round starts in[45]$/);
+    const board = within(screen.getByRole('region', { name: 'Live scoreboard' }));
+    expect(board.getAllByRole('listitem')[0]).toHaveTextContent('Ann (you)+92');
+
+    // Next round arrives with fresh tiles
+    emit('RoundStarted', events.roundStarted(2));
+    expect(screen.getByText('Category 2')).toBeInTheDocument();
+    expect(screen.queryByText('Correct! +92')).not.toBeInTheDocument();
+
+    // Last round ends, then the match
+    emit('RoundEnded', events.roundEnded(2, scoreboard, { isLast: true }));
+    expect(screen.getByText('Final results in')).toBeInTheDocument();
+    emit('MatchEnded', events.matchEnded([player(2, 'Bob', 180), player(1, 'Ann', 92), player(3, 'Cy', 0)], [2]));
+    expect(screen.getByRole('heading', { name: 'Bob wins!' })).toBeInTheDocument();
+    expect(screen.getByText('10 rounds complete')).toBeInTheDocument();
+    expect(screen.getByText('You finished 2nd')).toBeInTheDocument();
+    expect(screen.getByText('out of 3 players')).toBeInTheDocument();
+    const podium = within(screen.getByRole('region', { name: 'Final results' }));
+    expect(podium.getByText('180 pts')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Play Again' })).not.toBeInTheDocument(); // players can't create rooms
+    expect(screen.getByRole('link', { name: 'Back to Home' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Leave' })).not.toBeInTheDocument();
+  });
+
+  it('players wait for the host (no handoff when a player leaves) and follow the match by events', async () => {
+    signIn({ id: 2, name: 'Bob' });
+    mockRoom(serverRoom());
+    renderApp('/room/ABC234');
+
+    expect(await screen.findByText('Only the host can start. Waiting for the host…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start Game' })).not.toBeInTheDocument();
+
+    emit('PlayerLeft', events.playerLeft(1, { removed: true }));
+    expect(screen.getByLabelText('1 of 20 players')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start Game' })).not.toBeInTheDocument();
+
+    emit('MatchStarted', events.matchStarted());
+    expect(screen.getByText(/first round is coming/)).toBeInTheDocument();
+    emit('RoundStarted', events.roundStarted(1));
+    expect(screen.getByText('Category 1')).toBeInTheDocument();
+  });
+
+  it('locks the board when the server deadline passes', async () => {
+    signIn();
+    mockRoom(serverRoom({ status: 'playing', current_round: serverRound(4, { secondsLeft: 0.3 }) }));
+    renderApp('/room/ABC234');
+
+    expect(await screen.findByText('Category 4')).toBeInTheDocument();
+    expect(await screen.findByText(/Time's up/, {}, { timeout: 2000 })).toBeInTheDocument();
+    const bank = within(screen.getByRole('region', { name: 'Tile bank' }));
+    expect(bank.getByRole('button', { name: '🐻' })).toBeDisabled();
+  });
+
+  it('after a reload, an already-solved round shows as solved instead of an error', async () => {
+    const user = userEvent.setup();
+    signIn();
+    mockRoom(serverRoom({ status: 'playing', current_round: serverRound(3) }));
+    vi.stubGlobal('fetch', jsonResponse(409, { message: 'You already answered this round correctly.' }));
+    renderApp('/room/ABC234');
+
+    const bank = within(await screen.findByRole('region', { name: 'Tile bank' }));
+    await user.click(bank.getByRole('button', { name: '🐻' }));
+    await user.click(screen.getByRole('button', { name: 'Check Answer' }));
+    expect(await screen.findByText('You already solved this round ✓')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('reloading after solving opens the round as already solved, board locked', async () => {
+    signIn();
+    mockRoom(serverRoom({ status: 'playing', current_round: serverRound(3), players: [player(1, 'Ann', 92), player(2, 'Bob')] }), {
+      me: { answered_correctly: true, round_points: 92, attempts: 1 },
+    });
+    renderApp('/room/ABC234');
+
+    expect(await screen.findByText('You already solved this round ✓')).toBeInTheDocument();
+    expect(screen.getByText('+92', { exact: false })).toBeInTheDocument();
+    expect(screen.getByLabelText('Total score 92')).toBeInTheDocument();
+    const bank = within(screen.getByRole('region', { name: 'Tile bank' }));
+    expect(bank.getByRole('button', { name: '🐻' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Check Answer' })).toBeDisabled();
+  });
+
+  it('reloading during the intermission shows the round results and next-round countdown', async () => {
+    signIn();
+    mockRoom(
+      serverRoom({ status: 'playing', current_round: serverRound(2), players: [player(1, 'Ann', 60), player(2, 'Bob', 90)] }),
+      {
+        phase: 'intermission',
+        nextRoundAt: new Date(Date.now() + 4000).toISOString(),
+        roundResults: [
+          { user_id: 1, correct: false, points: 0 },
+          { user_id: 2, correct: true, points: 90 },
+        ],
+      },
+    );
+    renderApp('/room/ABC234');
+
+    // The round's ends_at is still in the future (it ended early): the server's phase wins.
+    expect(await screen.findByRole('heading', { name: 'Round 2 results' })).toBeInTheDocument();
+    expect(screen.getByText('1 of 2 solved')).toBeInTheDocument();
+    expect(screen.getByText('Missed this one')).toBeInTheDocument();
+    expect(screen.getByText("You're in 2nd place")).toBeInTheDocument();
+    expect(screen.getByText('Next round starts in')).toHaveTextContent(/[34]$/);
+    const board = within(screen.getByRole('region', { name: 'Live scoreboard' }));
+    expect(board.getAllByRole('listitem')[0]).toHaveTextContent('Bob');
+    expect(board.getAllByRole('listitem')[0]).toHaveTextContent('+90');
+    expect(board.getAllByRole('listitem')[1]).toHaveTextContent('Ann (you)+0');
+    expect(screen.queryByRole('region', { name: 'Tile bank' })).not.toBeInTheDocument();
+  });
+
+  it('reloading a finished match shows the final results', async () => {
+    signIn();
+    mockRoom(serverRoom({ status: 'finished', players: [player(1, 'Ann', 300), player(2, 'Bob', 120)] }), { winnerIds: [1] });
+    renderApp('/room/ABC234');
+    expect(await screen.findByRole('heading', { name: 'Ann wins!' })).toBeInTheDocument();
+    expect(screen.getByText('You finished 1st')).toBeInTheDocument();
+  });
+
+  it('falls back to the joined room, with a retry, if the state request fails on load', async () => {
+    signIn();
+    mockRoom(serverRoom());
+    roomsApi.fetchRoomState.mockRejectedValueOnce(new ApiError('Server error (500).', 500));
+    renderApp('/room/ABC234');
+    expect(await screen.findByLabelText('2 of 20 players')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not refresh the room: Server error (500).');
+  });
+
+  it('rebuilds from the state endpoint after reconnecting', async () => {
+    signIn();
+    mockRoom(serverRoom());
+    renderApp('/room/ABC234');
+    await screen.findByLabelText('2 of 20 players');
+
+    act(() => echo.setConnection('unavailable'));
+    expect(screen.getByText('Connection lost. Reconnecting…')).toBeInTheDocument();
+
+    // While offline the match started and moved on to round 2.
+    roomsApi.fetchRoomState.mockResolvedValue(
+      snapshot(serverRoom({ status: 'playing', current_round: serverRound(2), players: [player(1, 'Ann', 60), player(2, 'Bob')] })),
+    );
+    act(() => echo.setConnection('connected'));
+    expect(await screen.findByText('Category 2')).toBeInTheDocument();
+    expect(screen.getByLabelText('Total score 60')).toBeInTheDocument();
+    expect(roomsApi.fetchRoomState).toHaveBeenCalledTimes(2); // initial load + reconnect
+    expect(roomsApi.fetchRoomState).toHaveBeenLastCalledWith('ABC234');
+    expect(roomsApi.joinRoom).toHaveBeenCalledTimes(2); // reconnect re-joins (idempotent) to mark us connected
+    expect(screen.queryByText('Connection lost. Reconnecting…')).not.toBeInTheDocument();
+  });
+
+  it('shows a failed resync with a retry, keeping the room on screen', async () => {
+    const user = userEvent.setup();
+    signIn();
+    mockRoom(serverRoom());
+    renderApp('/room/ABC234');
+    await screen.findByLabelText('2 of 20 players');
+    roomsApi.fetchRoomState.mockRejectedValueOnce(new ApiError('Could not reach the server. Check your connection.', 0));
+
+    act(() => echo.setConnection('unavailable'));
+    act(() => echo.setConnection('connected'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not refresh the room');
+    expect(screen.getByLabelText('2 of 20 players')).toBeInTheDocument();
+
+    roomsApi.fetchRoomState.mockResolvedValueOnce(snapshot(serverRoom()));
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  });
+
+  it('still works without live updates if Reverb is misconfigured', async () => {
+    signIn();
+    echoError = new Error('You must pass your app key when you instantiate Pusher.');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockRoom(serverRoom());
+    renderApp('/room/ABC234');
+    expect(await screen.findByText('Live updates are not set up on this site.')).toBeInTheDocument();
+    expect(screen.getByLabelText('2 of 20 players')).toBeInTheDocument();
+  });
+
+  it('leaves the room and goes home', async () => {
+    const user = userEvent.setup();
+    signIn();
+    mockRoom(serverRoom());
+    roomsApi.leaveRoom.mockResolvedValue();
+    renderApp('/room/ABC234');
+    await screen.findByLabelText('2 of 20 players');
+
+    await user.click(screen.getByRole('button', { name: 'Leave room' }));
+    expect(roomsApi.leaveRoom).toHaveBeenCalledWith('ABC234');
+    expect(await screen.findByText('Hi, Ann')).toBeInTheDocument();
+  });
+
+  it('asks before leaving a running match', async () => {
+    const user = userEvent.setup();
+    signIn();
+    mockRoom(serverRoom({ status: 'playing', current_round: serverRound(1) }));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderApp('/room/ABC234');
+    await screen.findByText('Category 1');
+
+    await user.click(screen.getByRole('button', { name: 'Leave' }));
+    expect(confirm).toHaveBeenCalled();
+    expect(roomsApi.leaveRoom).not.toHaveBeenCalled();
+  });
+
+  it('shows "no one scored" when the match ends with no winners', async () => {
+    signIn();
+    mockRoom(serverRoom({ status: 'playing', current_round: serverRound(1) }));
+    renderApp('/room/ABC234');
+    await screen.findByText('Category 1');
+    emit('MatchEnded', events.matchEnded([player(1, 'Ann'), player(2, 'Bob')], []));
+    expect(screen.getByRole('heading', { name: 'No winner this time' })).toBeInTheDocument();
+  });
+
+  it('shows an error for a room that cannot be joined', async () => {
+    signIn();
+    roomsApi.joinRoom.mockRejectedValue(new ApiError('No room found with that code.', 404));
+    renderApp('/room/ZZZZZZ');
+    expect(await screen.findByRole('alert')).toHaveTextContent('No room found with that code.');
+    expect(screen.getByRole('link', { name: 'Back to home' })).toBeInTheDocument();
+  });
+});
+
+describe('rejoining from home', () => {
+  it('remembers an open room and offers Rejoin on home', async () => {
+    const user = userEvent.setup();
+    signIn();
+    mockRoom(serverRoom());
+    const { unmount } = renderApp('/room/ABC234');
+    expect(await screen.findByLabelText('2 of 20 players')).toBeInTheDocument();
+    unmount();
+
+    renderApp('/');
+    const card = within(await screen.findByRole('region', { name: 'Your room' }));
+    expect(card.getByText('Room ABC234')).toBeInTheDocument();
+    expect(card.getByText('Waiting in the lobby')).toBeInTheDocument();
+    await user.click(card.getByRole('link', { name: 'Rejoin' }));
+    expect(await screen.findByLabelText('2 of 20 players')).toBeInTheDocument();
+  });
+
+  it('labels a running match, and Quit match leaves and hides the card', async () => {
+    const user = userEvent.setup();
+    signIn();
+    localStorage.setItem('rebus.room', JSON.stringify({ code: 'ABC234', userId: 1 }));
+    roomsApi.fetchRoomState.mockResolvedValue(snapshot(serverRoom({ status: 'playing', current_round: serverRound() })));
+    roomsApi.leaveRoom.mockResolvedValue();
+    renderApp('/');
+    const card = within(await screen.findByRole('region', { name: 'Your room' }));
+    expect(card.getByText('Match in progress')).toBeInTheDocument();
+    await user.click(card.getByRole('button', { name: 'Quit match' }));
+    expect(roomsApi.leaveRoom).toHaveBeenCalledWith('ABC234');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Your room' })).not.toBeInTheDocument());
+    expect(localStorage.getItem('rebus.room')).toBeNull();
+  });
+
+  it('forgets rooms that are finished, gone, or belong to another user', async () => {
+    signIn();
+    localStorage.setItem('rebus.room', JSON.stringify({ code: 'ABC234', userId: 1 }));
+    roomsApi.fetchRoomState.mockRejectedValueOnce(new ApiError('No room found with that code.', 404));
+    const first = renderApp('/');
+    await waitFor(() => expect(localStorage.getItem('rebus.room')).toBeNull());
+    expect(screen.queryByRole('region', { name: 'Your room' })).not.toBeInTheDocument();
+    first.unmount();
+
+    localStorage.setItem('rebus.room', JSON.stringify({ code: 'ABC234', userId: 2 }));
+    renderApp('/');
+    expect(await screen.findByText('Hi, Ann')).toBeInTheDocument();
+    expect(roomsApi.fetchRoomState).toHaveBeenCalledTimes(1); // another user's room is never looked up
+  });
+
+  it('leaving from the lobby forgets the room', async () => {
+    const user = userEvent.setup();
+    signIn();
+    mockRoom(serverRoom());
+    roomsApi.leaveRoom.mockResolvedValue();
+    renderApp('/room/ABC234');
+    await user.click(await screen.findByRole('button', { name: 'Leave room' }));
+    expect(await screen.findByText('Hi, Ann')).toBeInTheDocument();
+    expect(localStorage.getItem('rebus.room')).toBeNull();
+  });
+});
+
+describe('admin host', () => {
+  it('starts once a player joins, then watches the round without answering', async () => {
+    const user = userEvent.setup();
+    signIn(host);
+    mockHostedRoom(serverRoom({ players: [] }));
+    roomsApi.startRoom.mockResolvedValue(toRoom(serverRoom({ status: 'playing', current_round: serverRound(1) })));
+    renderApp('/room/ABC234');
+
+    const start = await screen.findByRole('button', { name: 'Start Game' });
+    expect(start).toBeDisabled();
+    expect(screen.getByText('Start unlocks once a player joins.')).toBeInTheDocument();
+    emit('PlayerJoined', events.playerJoined(player(1, 'Ann')));
+    emit('PlayerJoined', events.playerJoined(player(2, 'Bob')));
+    expect(start).toBeEnabled();
+
+    await user.click(start);
+    expect(roomsApi.startRoom).toHaveBeenCalledWith('ABC234');
+    expect(await screen.findByText('Category 1')).toBeInTheDocument();
+    expect(screen.getByText('Host')).toBeInTheDocument();
+    expect(screen.getByRole('timer')).toBeInTheDocument();
+    // The puzzle is shown, but there is nothing to answer with
+    expect(within(screen.getByRole('region', { name: 'Puzzle tiles' })).getByRole('button', { name: '🐻' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Check Answer' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Your answer' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Total score/)).not.toBeInTheDocument();
+
+    // Live: who solved it, and the scoreboard
+    emit('AnswerResult', events.answerResult(2, 1, 95));
+    emit('ScoreboardUpdated', events.scoreboardUpdated([player(2, 'Bob', 95), player(1, 'Ann', 0)]));
+    expect(screen.getByText('1 of 2 solved')).toBeInTheDocument();
+    const rows = within(screen.getByRole('region', { name: 'Live scoreboard' })).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('Bob');
+    expect(within(rows[0]).getByLabelText('solved')).toBeInTheDocument();
+    expect(roomsApi.joinRoom).not.toHaveBeenCalled();
+
+    // Final results: no "you finished" card, but the admin can run another match
+    emit('MatchEnded', events.matchEnded([player(2, 'Bob', 95), player(1, 'Ann', 0)], [2]));
+    expect(screen.getByRole('heading', { name: 'Bob wins!' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Your result' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Play Again' })).toBeInTheDocument();
+  });
+
+  it('reconnects with /state only, and goes home without leaving the room', async () => {
+    const user = userEvent.setup();
+    signIn(host);
+    mockHostedRoom(serverRoom({ status: 'playing', current_round: serverRound(1) }));
+    renderApp('/room/ABC234');
+    expect(await screen.findByText('Category 1')).toBeInTheDocument();
+
+    act(() => echo.setConnection('unavailable'));
+    act(() => echo.setConnection('connected'));
+    await waitFor(() => expect(roomsApi.fetchRoomState).toHaveBeenCalledTimes(2));
+    expect(roomsApi.joinRoom).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Back to home' }));
+    expect(roomsApi.leaveRoom).not.toHaveBeenCalled();
+    const card = within(await screen.findByRole('region', { name: 'Your room' }));
+    expect(card.getByText(/You're hosting/)).toBeInTheDocument();
+    expect(card.getByRole('link', { name: 'Open' })).toBeInTheDocument();
+  });
+
+  it('shows the answer after each round, fetched from /state', async () => {
+    signIn(host);
+    const room = serverRoom({ status: 'playing', current_round: serverRound(1) });
+    mockHostedRoom(room);
+    renderApp('/room/ABC234');
+    expect(await screen.findByText('Category 1')).toBeInTheDocument();
+
+    roomsApi.fetchRoomState.mockResolvedValue(
+      snapshot(room, { meId: HOST_ID, phase: 'intermission', answer: { text: 'WEAR', tile_ids: ['a1', 'b1'] } }),
+    );
+    emit('RoundEnded', events.roundEnded(1, [player(1, 'Ann', 90), player(2, 'Bob')], { results: [{ user_id: 1, correct: true, points: 90 }] }));
+
+    const card = within(await screen.findByRole('region', { name: 'The answer' }));
+    expect(card.getByText('WEAR')).toBeInTheDocument();
+    const tiles = within(card.getByLabelText('Answer tiles in order')).getAllByRole('button');
+    expect(tiles.map((t) => t.getAttribute('aria-label'))).toEqual(['🐻', 'B=W']);
+    expect(roomsApi.joinRoom).not.toHaveBeenCalled();
+
+    // The next round clears it
+    emit('RoundStarted', events.roundStarted(2));
+    expect(await screen.findByText('Category 2')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'The answer' })).not.toBeInTheDocument();
+  });
+
+  it('players never see an answer panel and make no extra request', async () => {
+    signIn({ id: 1, name: 'Ann' });
+    mockRoom(serverRoom({ status: 'playing', current_round: serverRound(1) }));
+    renderApp('/room/ABC234');
+    expect(await screen.findByRole('button', { name: 'Check Answer' })).toBeInTheDocument();
+    emit('RoundEnded', events.roundEnded(1, [player(1, 'Ann'), player(2, 'Bob')]));
+    expect(await screen.findByText('Round 1 results')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'The answer' })).not.toBeInTheDocument();
+    expect(roomsApi.fetchRoomState).toHaveBeenCalledTimes(1);
+  });
+
+  it("an admin joining someone else's room plays in it", async () => {
+    signIn({ id: 1, name: 'Ann', is_admin: true });
+    roomsApi.fetchRoomState.mockRejectedValueOnce(new ApiError('This action is unauthorized.', 403));
+    mockRoom(serverRoom({ status: 'playing', current_round: serverRound(1) }));
+    renderApp('/room/ABC234');
+    expect(await screen.findByRole('button', { name: 'Check Answer' })).toBeInTheDocument();
+    expect(roomsApi.joinRoom).toHaveBeenCalledWith('ABC234');
+  });
+});
+
+describe('guest join (PIN + name, no account)', () => {
+  const sam = { id: 12, name: 'Sam', is_admin: false, is_guest: true };
+
+  it('a room link opens the join screen with the PIN filled in, then plays as a guest', async () => {
+    const user = userEvent.setup();
+    const raw = serverRoom({ players: [player(1, 'Ann'), player(12, 'Sam')] });
+    roomsApi.joinAsGuest.mockResolvedValue({ token: 'guest-tok', user: sam, room: toRoom(raw) });
+    mockRoom(raw, { meId: 12 });
+    renderApp('/room/ABC234');
+
+    expect(await screen.findByRole('heading', { name: 'Join a game' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Game PIN')).toHaveValue('ABC234');
+    await user.type(screen.getByLabelText('Your name'), '  Sam ');
+    await user.click(screen.getByRole('button', { name: 'Join' }));
+
+    expect(roomsApi.joinAsGuest).toHaveBeenCalledWith('ABC234', 'Sam');
+    expect(await screen.findByText('Sam (you)')).toBeInTheDocument();
+    expect(localStorage.getItem('rebus.token')).toBe('guest-tok');
+    expect(localStorage.getItem('rebus.guestName')).toBe('Sam');
+    expect(authApi.login).not.toHaveBeenCalled();
+  });
+
+  it('shows a taken name under the name field, and other errors below the form', async () => {
+    const user = userEvent.setup();
+    roomsApi.joinAsGuest.mockRejectedValueOnce(
+      new ApiError('The given data was invalid.', 422, { name: ['That name is already taken in this room. Please pick another.'] }),
+    );
+    roomsApi.joinAsGuest.mockRejectedValueOnce(new ApiError('This room has already started.', 422));
+    renderApp('/');
+
+    await user.type(await screen.findByLabelText('Game PIN'), 'abc234');
+    expect(screen.getByLabelText('Game PIN')).toHaveValue('ABC234');
+    await user.type(screen.getByLabelText('Your name'), 'Ann');
+    await user.click(screen.getByRole('button', { name: 'Join' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That name is already taken in this room.');
+    expect(screen.getByLabelText('Your name')).toHaveAttribute('aria-invalid', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Join' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('This room has already started.');
+    expect(localStorage.getItem('rebus.token')).toBeNull();
+  });
+
+  it('asks for a PIN and a name before calling the server', async () => {
+    const user = userEvent.setup();
+    renderApp('/');
+    await user.click(await screen.findByRole('button', { name: 'Join' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter the game PIN');
+    await user.type(screen.getByLabelText('Game PIN'), 'ABC234');
+    await user.click(screen.getByRole('button', { name: 'Join' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a name');
+    expect(roomsApi.joinAsGuest).not.toHaveBeenCalled();
+  });
+
+  it('a returning guest sees the join screen with their name, not the account home', async () => {
+    signIn(sam);
+    renderApp('/');
+    expect(await screen.findByRole('heading', { name: 'Join a game' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Your name')).toHaveValue('Sam');
+    expect(screen.queryByRole('region', { name: 'Create a room' })).not.toBeInTheDocument();
+  });
+});

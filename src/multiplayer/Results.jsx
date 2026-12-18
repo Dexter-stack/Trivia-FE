@@ -1,0 +1,118 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import Avatar from '../components/Avatar';
+import Confetti from '../components/Confetti';
+import { createRoom } from '../api/rooms';
+import { standings } from './roomReducer';
+import { fmt, ordinal } from '../ui/look';
+
+function PodiumSpot({ player, place }) {
+  if (!player) return <div className={`podium__spot podium__spot--${place}`} />;
+  return (
+    <div className={`podium__spot podium__spot--${place}`}>
+      <Avatar id={player.id} name={player.name} large />
+      <span className="podium__name">{player.name}</span>
+      <div className="podium__block">
+        <span className="podium__place">{place}</span>
+        <span className="podium__pts">{fmt(player.score)} pts</span>
+      </div>
+    </div>
+  );
+}
+
+export default function Results({ players, meId, winnerIds, roundsTotal, canHost = false }) {
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  const ranked = standings(players);
+  const winners = winnerIds
+    ? ranked.filter((p) => winnerIds.includes(p.id))
+    : ranked.filter((p) => p.rank === 1 && p.score > 0);
+  const me = ranked.find((p) => p.id === meId);
+  const [first, second, third] = ranked;
+
+  const headline =
+    winners.length === 0
+      ? 'No winner this time'
+      : winners.length === 1
+        ? `${winners[0].name} wins!`
+        : `${winners.map((w) => w.name).join(' & ')} tie!`;
+
+  // Play again (admins only): a fresh room with the same number of rounds, you hosting.
+  const playAgain = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const room = await createRoom(roundsTotal ?? undefined);
+      navigate(`/room/${room.code}`);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <p className="brand">[ REBUS PUZZLE GAME ]</p>
+      {winners.length > 0 && <Confetti delay={2.2} />}
+      <section aria-label="Final results">
+        <p className="crown" aria-hidden="true">
+          👑
+        </p>
+        <h2 className="title results__headline">{headline}</h2>
+        {roundsTotal && <p className="subtitle">{roundsTotal} rounds complete</p>}
+        <div className="podium podium--reveal">
+          <PodiumSpot player={second} place={2} />
+          <PodiumSpot player={first} place={1} />
+          <PodiumSpot player={third} place={3} />
+        </div>
+      </section>
+
+      {me && (
+        <section className="card me-card" aria-label="Your result">
+          <Avatar id={me.id} name={me.name} large />
+          <div className="me-card__text">
+            <p className="me-card__title">You finished {ordinal(me.rank)}</p>
+            <p className="me-card__sub">out of {ranked.length} players</p>
+          </div>
+          <span className="pill pill--dark">★ {fmt(me.score)}</span>
+        </section>
+      )}
+
+      {ranked.length > 3 && (
+        <ol className="rest-list" aria-label="Leaderboard">
+          {ranked.slice(3).map((p) => (
+            <li key={p.id}>
+              <span>
+                {p.rank}. {p.name}
+                {p.id === meId && ' (you)'}
+              </span>
+              <span>{fmt(p.score)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      <div className="grow" />
+      {error && (
+        <p className="form-error form-error--dark" role="alert">
+          {error}
+        </p>
+      )}
+      {canHost && (
+        <button type="button" className="btn btn--green btn--big btn--block" onClick={playAgain} disabled={busy}>
+          {busy ? 'Creating room…' : 'Play Again'}
+        </button>
+      )}
+      <div className="btn-row">
+        <Link className="btn btn--blue" to="/leaderboard">
+          Leaderboard
+        </Link>
+        <Link className="btn" to="/">
+          Back to Home
+        </Link>
+      </div>
+    </>
+  );
+}
