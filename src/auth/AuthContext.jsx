@@ -48,6 +48,7 @@ export function AuthProvider({ children }) {
   const login = useCallback(async (email, password) => {
     const { token, user } = await authApi.login(email, password);
     setToken(token);
+    disconnectEcho(); // a guest session's socket still carries the old token
     setState({ token, user, status: 'authed' });
   }, []);
 

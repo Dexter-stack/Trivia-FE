@@ -65,4 +65,19 @@ describe('auth flow', () => {
     expect(await screen.findByRole('heading', { name: 'Join a game' })).toBeInTheDocument();
     expect(getToken()).toBeNull();
   });
+
+  it('a guest can still open the login page and log in as a host', async () => {
+    const user = userEvent.setup();
+    setToken('guest-tok');
+    authApi.fetchMe.mockResolvedValue({ id: 12, name: 'Sam', is_guest: true });
+    authApi.login.mockResolvedValue({ token: 'tok-admin', user: { id: 3, name: 'Quiz Master', is_admin: true } });
+    renderApp('/login');
+
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Email'), 'admin@example.com');
+    await user.type(screen.getByLabelText('Password'), 'password');
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+    expect(await screen.findByText('Hi, Quiz Master')).toBeInTheDocument();
+    expect(getToken()).toBe('tok-admin');
+  });
 });

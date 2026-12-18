@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthContext';
 import HeroTiles from '../components/HeroTiles';
 
 export default function LoginScreen() {
-  const { login, status } = useAuth();
+  const { login, status, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [email, setEmail] = useState('');
@@ -14,7 +14,8 @@ export default function LoginScreen() {
   const [fieldErrors, setFieldErrors] = useState({});
 
   const destination = location.state?.from || '/';
-  if (status === 'authed') return <Navigate to={destination} replace />;
+  // A guest (joined with a PIN, no account) may still log in, e.g. to host.
+  if (status === 'authed' && !user?.is_guest) return <Navigate to={destination} replace />;
 
   const submit = async (e) => {
     e.preventDefault();
