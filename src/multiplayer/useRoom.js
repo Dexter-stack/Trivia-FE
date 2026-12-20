@@ -84,12 +84,12 @@ export function useRoom(code, token, { canHost = false, meId = null } = {}) {
       setConnection('misconfigured');
       return undefined;
     }
-    // RoundEnded carries no solution (players get every event), so the host
-    // asks /state for the answer once the round is over.
+    // RoundEnded carries the answer. Older servers sent it only to the host,
+    // through /state, so the host still asks if the event has none.
     const onEvent = (action) => {
       dispatch(action);
       if (action.type === 'HOST_CHANGED') hosting.current = action.hostId === me.current;
-      if (action.type === 'ROUND_ENDED' && hosting.current) {
+      if (action.type === 'ROUND_ENDED' && !action.answer && hosting.current) {
         fetchRoomState(code)
           .then((snapshot) => dispatch({ type: 'ANSWER_LOADED', answer: snapshot.answer }))
           .catch(() => {});

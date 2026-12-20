@@ -157,7 +157,7 @@ export default function RoomScreen() {
           players={room.players}
           meId={meId}
           clockOffset={round?.clockOffset}
-          answer={hostOnly ? state.answer : null}
+          answer={state.answer}
           round={round}
         />
       )}

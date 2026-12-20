@@ -43,14 +43,14 @@ export default function RoundResults({ intermission, players, meId, clockOffset 
         {fastestName && <span className="pill">Fastest: {fastestName}</span>}
       </div>
 
-      <AnswerReveal answer={answer} round={round} />
-
       {mine && (
         <div className={`verdict ${mine.correct ? 'verdict--right' : 'verdict--wrong'}`}>
           <p className="verdict__title">{mine.correct ? `You got it! +${mine.points}` : 'Missed this one'}</p>
           <p className="verdict__rank">You&apos;re in {ordinal(mine.rank)} place</p>
         </div>
       )}
+
+      <AnswerReveal answer={answer} round={round} />
 
       <ScoreReveal players={players} meId={meId} gained={gained} />
 

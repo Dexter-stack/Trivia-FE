@@ -17,7 +17,7 @@ export const initialRoomState = {
   winnerIds: null, // from MatchEnded or the state snapshot
   me: null, // { round, solved, points } from the state snapshot
   viewer: null, // { isHost, isPlayer } from the state snapshot
-  answer: null, // { round, text, tileIds } of the ended round: admin host only
+  answer: null, // { round, text, tileIds, explanation, funFact } of the ended round
   hostNotice: null, // { hostId, hostName, reason } after a hand-over
 };
 
@@ -168,6 +168,7 @@ export function roomReducer(state, action) {
           isLastRound: Boolean(action.isLastRound),
           results: action.results ?? [],
         },
+        answer: action.answer ?? state.answer,
       };
     }
 

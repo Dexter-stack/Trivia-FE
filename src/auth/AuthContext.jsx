@@ -90,6 +90,12 @@ export function useAuth() {
   return ctx;
 }
 
+/** Admin-only screens: the server checks too (403 for everyone else). */
+export function RequireAdmin({ children }) {
+  const { user } = useAuth();
+  return <RequireAuth>{user?.is_admin ? children : <Navigate to="/" replace />}</RequireAuth>;
+}
+
 /**
  * Signed-out visitors get `fallback` if given, otherwise go to `redirectTo`
  * (the login screen by default).
