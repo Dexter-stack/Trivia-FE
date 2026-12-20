@@ -62,7 +62,7 @@ export default function Results({ players, meId, winnerIds, roundsTotal, difficu
           👑
         </p>
         <h2 className="title results__headline">{headline}</h2>
-        {roundsTotal && <p className="subtitle">{roundsTotal} rounds complete</p>}
+        {roundsTotal && <p className="subtitle">{roundsTotal} {roundsTotal === 1 ? 'round' : 'rounds'} complete</p>}
         <div className="podium podium--reveal">
           <PodiumSpot player={second} place={2} />
           <PodiumSpot player={first} place={1} />

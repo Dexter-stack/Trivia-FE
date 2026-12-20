@@ -22,14 +22,26 @@ describe('adapters', () => {
   it('maps a room with players and the live round', () => {
     const room = toRoom(serverRoom({ status: 'playing', current_round: serverRound(1) }));
     expect(room).toMatchObject({ code: 'ABC234', status: 'playing', hostId: 9, maxPlayers: 20, roundsTotal: 10 });
-    expect(room.players[0]).toEqual({ id: 1, name: 'Ann', score: 0, connected: true });
+    expect(room.players[0]).toEqual({ id: 1, name: 'Ann', score: 0, connected: true, isGuest: false });
     expect(room.currentRound.number).toBe(1);
+  });
+
+  it('reads the host, the share link and guest flags', () => {
+    const room = toRoom(
+      serverRoom({
+        host: { id: 9, name: 'Hana' },
+        join_url: 'https://trivia.test/room/ABC234',
+        players: [player(1, 'Ann'), player(5, 'Gus', 0, { guest: true })],
+      }),
+    );
+    expect(room).toMatchObject({ hostId: 9, hostName: 'Hana', joinUrl: 'https://trivia.test/room/ABC234' });
+    expect(room.players.map((p) => p.isGuest)).toEqual([false, true]);
   });
 
   it('maps every Trivia-BE event payload to an action', () => {
     expect(EVENT_ADAPTERS.PlayerJoined(events.playerJoined(player(3, 'Cy')))).toEqual({
       type: 'PLAYER_JOINED',
-      player: { id: 3, name: 'Cy', score: 0, connected: true },
+      player: { id: 3, name: 'Cy', score: 0, connected: true, isGuest: false },
     });
     expect(EVENT_ADAPTERS.PlayerLeft(events.playerLeft(3, { removed: false, host_id: 2 }))).toEqual({
       type: 'PLAYER_LEFT',
@@ -40,7 +52,7 @@ describe('adapters', () => {
     expect(EVENT_ADAPTERS.MatchStarted(events.matchStarted([player(1, 'Ann')]))).toEqual({
       type: 'MATCH_STARTED',
       patch: { roundsTotal: 10, roundSeconds: 30 },
-      players: [{ id: 1, name: 'Ann', score: 0, connected: true }],
+      players: [{ id: 1, name: 'Ann', score: 0, connected: true, isGuest: false }],
     });
     const started = EVENT_ADAPTERS.RoundStarted(events.roundStarted(2), Date.now());
     expect(started).toMatchObject({ type: 'ROUND_STARTED', roundsTotal: 10, round: { number: 2 } });
@@ -63,6 +75,16 @@ describe('adapters', () => {
       players: [{ id: 2, score: 90 }],
     });
     expect(ended.nextRoundAt).toBeGreaterThan(Date.now());
+
+    expect(EVENT_ADAPTERS.HostChanged(events.hostChanged(2, 'Bob', 9, 'disconnected'))).toEqual({
+      type: 'HOST_CHANGED',
+      hostId: 2,
+      hostName: 'Bob',
+      previousHostId: 9,
+      reason: 'disconnected',
+    });
+    expect(EVENT_ADAPTERS.RoomClosed(events.roomClosed())).toEqual({ type: 'ROOM_CLOSED', reason: 'host_left' });
+    expect(EVENT_ADAPTERS.PlayerJoined(events.playerJoined(player(4, 'Gus', 0, { guest: true }))).player.isGuest).toBe(true);
 
     expect(EVENT_ADAPTERS.MatchEnded(events.matchEnded([player(1, 'Ann', 300)], [1]))).toMatchObject({
       type: 'MATCH_ENDED',

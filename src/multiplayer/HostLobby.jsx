@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import QrCode from '../components/QrCode';
 import { DIFFICULTY_LABELS } from './difficulty';
+import { inviteHost, inviteUrl as shareUrl } from './share';
 
 // Rebus bits drifting in the background (decoration only).
 const FLOATERS = ['🐻', 'B=W', '4', 'U', '📦', "'", '🐝', '2', '✏️', 'X=N', '🌙', '?'];
@@ -22,7 +23,7 @@ export default function HostLobby({ room, onStart, onLeave }) {
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState(null);
   const empty = room.players.length === 0;
-  const inviteUrl = `${window.location.origin}/room/${room.code}`;
+  const inviteUrl = shareUrl(room);
   const spelled = room.code.split('').join(' ');
 
   const start = async () => {
@@ -48,7 +49,7 @@ export default function HostLobby({ room, onStart, onLeave }) {
 
       <header className="join-banner" aria-label="How to join">
         <p className="join-banner__where">
-          Join at <b>{window.location.host}</b>
+          Join at <b>{inviteHost(room)}</b>
           <br />
           enter the game PIN and your name
         </p>
@@ -97,7 +98,7 @@ export default function HostLobby({ room, onStart, onLeave }) {
         </button>
         <span className="stage__meta">
           {room.difficulty && `${DIFFICULTY_LABELS[room.difficulty] ?? room.difficulty} · `}
-          {room.roundsTotal} rounds · {room.roundSeconds} sec each
+          {room.roundsTotal} {room.roundsTotal === 1 ? 'round' : 'rounds'} · {room.roundSeconds} sec each
         </span>
         <span className="stage__count" aria-label={`${room.players.length} of ${room.maxPlayers} players`}>
           <span aria-hidden="true">👤</span> {room.players.length}

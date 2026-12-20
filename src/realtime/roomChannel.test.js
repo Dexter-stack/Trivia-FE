@@ -11,7 +11,7 @@ describe('subscribeToRoom', () => {
 
     const ch = echo.channel('room.ABC234');
     expect(Object.keys(ch.listeners).sort()).toEqual(
-      ['AnswerResult', 'MatchEnded', 'MatchStarted', 'PlayerJoined', 'PlayerLeft', 'RoundEnded', 'RoundStarted', 'ScoreboardUpdated']
+      ['AnswerResult', 'HostChanged', 'MatchEnded', 'MatchStarted', 'PlayerJoined', 'PlayerLeft', 'RoomClosed', 'RoundEnded', 'RoundStarted', 'ScoreboardUpdated']
         .map((e) => `.${e}`)
         .sort(),
     );

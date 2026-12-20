@@ -27,6 +27,10 @@ export default function HomeScreen() {
   };
   const [createError, setCreateError] = useState(null);
   const isAdmin = Boolean(user?.is_admin);
+  // Any signed-in member can host (Home is only for accounts; guests get the
+  // join screen). Members play in their own match by default; admins run it.
+  const canHost = Boolean(user) && !user.is_guest;
+  const [play, setPlay] = useState(!isAdmin);
 
   const run = async (kind, action) => {
     const showError = kind === 'create' ? setCreateError : setError;
@@ -91,7 +95,7 @@ export default function HomeScreen() {
         )}
       </form>
 
-      {isAdmin ? (
+      {canHost && (
         <>
           <div className="divider">or</div>
           <section className="panel" aria-label="Create a room" style={{ padding: 16 }}>
@@ -99,8 +103,15 @@ export default function HomeScreen() {
               Host a match
             </h2>
             <p className="subtitle" style={{ textAlign: 'left', margin: '4px 0 14px' }}>
-              You run the game; up to 20 players join with your code and race on the same puzzles.
+              Up to 20 players join with your code and race on the same puzzles.
             </p>
+            <label className="play-toggle">
+              <input type="checkbox" checked={play} onChange={(e) => setPlay(e.target.checked)} />
+              <span>
+                <b>I&apos;ll play too</b>
+                <small>{play ? 'You race the others and take a player spot.' : 'You run the game on a big screen without playing.'}</small>
+              </span>
+            </label>
             <fieldset className="difficulty">
               <legend className="rounds-picker__label">Difficulty</legend>
               <div className="difficulty__options">
@@ -164,15 +175,13 @@ export default function HomeScreen() {
             <button
               type="button"
               className="btn btn--green btn--big btn--block"
-              onClick={() => run('create', () => createRoom(clamp(rounds), difficulty))}
+              onClick={() => run('create', () => createRoom(clamp(rounds), difficulty, play))}
               disabled={busy !== null}
             >
               {busy === 'create' ? 'Creating…' : 'Create room'}
             </button>
           </section>
         </>
-      ) : (
-        <p className="note">Ask your host for the room code, or play solo while you wait.</p>
       )}
 
       <div className="grow" />

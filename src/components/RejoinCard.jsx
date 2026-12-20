@@ -19,7 +19,7 @@ export default function RejoinCard({ userId }) {
       .then((s) => {
         if (cancelled) return;
         if (s.phase === 'finished') forgetRoom(code);
-        else setRoom({ code, phase: s.phase, players: s.room.players.length, hosting: s.viewer.isHost && !s.viewer.isPlayer });
+        else setRoom({ code, phase: s.phase, players: s.room.players.length, hosting: s.viewer.isHost, watching: s.viewer.isHost && !s.viewer.isPlayer });
       })
       .catch(() => {
         // Gone, or we are no longer in it: nothing to offer.
@@ -32,7 +32,7 @@ export default function RejoinCard({ userId }) {
 
   if (!room) return null;
 
-  // The host has nothing to leave (403): just stop showing the card.
+  // A watching host mid-match has nothing to leave: just stop showing the card.
   const hide = () => {
     forgetRoom(room.code);
     setRoom(null);
@@ -64,9 +64,9 @@ export default function RejoinCard({ userId }) {
       </div>
       <div className="rejoin__actions">
         <Link className="btn btn--green" to={`/room/${room.code}`}>
-          {room.hosting ? 'Open' : 'Rejoin'}
+          {room.watching ? 'Open' : 'Rejoin'}
         </Link>
-        {room.hosting ? (
+        {room.watching && live ? (
           <button type="button" className="link-btn link-btn--ink" onClick={hide}>
             Hide
           </button>

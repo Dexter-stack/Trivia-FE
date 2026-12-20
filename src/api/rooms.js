@@ -18,13 +18,19 @@ async function request(path, method, adapt, payload) {
 
 /**
  * These return a RoomResource, mapped by toRoom.
- * createRoom is admin-only: the admin hosts (is not a player). Both options are
+ * createRoom: any signed-in member or admin (guests get 403 account_required).
+ * play: the host also plays (default: members yes, admins no). The other options are
  * optional: rounds (server default 10, at most the number of puzzles at that
  * difficulty, else a 422 on errors.rounds) and difficulty (beginner | standard
  * | mixed, server default beginner; unknown values are a 422 on errors.difficulty).
  */
-export const createRoom = (rounds, difficulty) => {
-  const payload = { ...(rounds && { rounds }), ...(difficulty && { difficulty }) };
+export const createRoom = (rounds, difficulty, play) => {
+  const payload = {
+    ...(rounds && { rounds }),
+    ...(difficulty && { difficulty }),
+    // Does the host also play? Server default: members do, admins don't.
+    ...(typeof play === 'boolean' && { play }),
+  };
   return request('/api/rooms', 'POST', toRoom, Object.keys(payload).length ? payload : undefined);
 };
 /** Players only (the host gets a 422). Idempotent: rejoining just returns the room and marks you connected. */
