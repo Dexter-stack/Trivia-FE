@@ -61,4 +61,14 @@ describe('leaderboard screen', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText("You're 1st")).toBeInTheDocument();
   });
+
+  it('shows guests the sign-up prompt on 403 account_required', async () => {
+    authApi.fetchMe.mockResolvedValue({ id: 12, name: 'Sam', is_guest: true });
+    leaderboardApi.fetchLeaderboard.mockRejectedValue(new ApiError('Sign up to use this feature.', 403, undefined, 'account_required'));
+    renderApp('/leaderboard');
+    const prompt = within(await screen.findByRole('region', { name: 'Save your score' }));
+    expect(prompt.getByRole('heading', { name: 'Sign up to get on the leaderboard' })).toBeInTheDocument();
+    expect(prompt.getByRole('link', { name: 'Sign up' })).toHaveAttribute('href', '/signup');
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
 });

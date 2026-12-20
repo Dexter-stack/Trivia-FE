@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { login } from './auth';
+import { googleSignIn, login, register } from './auth';
 import { setToken } from './token';
 import { jsonResponse } from '../test/fakeFetch';
 
@@ -16,7 +16,7 @@ describe('login', () => {
     const fetchMock = jsonResponse(200, { data: { token: '1|abc', user: { id: 7, name: 'Ann', email: 'a@b.c' } } });
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(login('a@b.c', 'pw')).resolves.toEqual({ token: '1|abc', user: { id: 7, name: 'Ann', email: 'a@b.c' } });
+    await expect(login('a@b.c', 'pw')).resolves.toEqual({ token: '1|abc', user: { id: 7, name: 'Ann', email: 'a@b.c' }, guest: null });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://api.test/api/login');
     expect(JSON.parse(init.body)).toEqual({ email: 'a@b.c', password: 'pw', device_name: 'web' });
@@ -32,5 +32,39 @@ describe('login', () => {
       }),
     );
     await expect(login('a@b.c', 'bad')).rejects.toMatchObject({ status: 422, message: 'The provided credentials are incorrect.' });
+  });
+});
+
+describe('sign-up and Google, from a guest session', () => {
+  const account = { token: '2|acc', user: { id: 12, name: 'Sam', email: 's@x.y', is_admin: false, is_guest: false } };
+
+  it('register sends the guest token so the guest becomes the account', async () => {
+    const fetchMock = jsonResponse(201, { data: { ...account, guest: { upgraded: true } } });
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await register({ name: 'Sam', email: 's@x.y', password: 'secret123', passwordConfirmation: 'secret123' }, 'guest-tok');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://api.test/api/register');
+    expect(init.headers.Authorization).toBe('Bearer guest-tok');
+    expect(JSON.parse(init.body)).toEqual({
+      name: 'Sam', email: 's@x.y', password: 'secret123', password_confirmation: 'secret123', device_name: 'web',
+    });
+    expect(res).toEqual({ ...account, guest: { upgraded: true } });
+  });
+
+  it('login and Google pass the guest token too, and report a merge', async () => {
+    const merged = { merged: { rooms_moved: 2, rooms_kept_from_account: 0, rooms_taken_from_guest: 0 } };
+    const fetchMock = jsonResponse(200, { data: { ...account, guest: merged } });
+    vi.stubGlobal('fetch', fetchMock);
+    expect((await login('s@x.y', 'pw', 'guest-tok')).guest).toEqual(merged);
+    expect((await googleSignIn('google-id-token', 'guest-tok')).guest).toEqual(merged);
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(url).toBe('https://api.test/api/auth/google');
+    expect(JSON.parse(init.body)).toEqual({ credential: 'google-id-token', device_name: 'web' });
+    expect(init.headers.Authorization).toBe('Bearer guest-tok');
+  });
+
+  it("surfaces Google's 503 when the server isn't configured", async () => {
+    vi.stubGlobal('fetch', jsonResponse(503, { message: 'Google sign-in is not configured.' }));
+    await expect(googleSignIn('x')).rejects.toMatchObject({ status: 503, message: 'Google sign-in is not configured.' });
   });
 });

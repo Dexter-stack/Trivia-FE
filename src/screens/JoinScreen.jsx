@@ -4,8 +4,8 @@ import { useAuth } from '../auth/AuthContext';
 import { joinAsGuest } from '../api/rooms';
 import HeroTiles from '../components/HeroTiles';
 import RejoinCard from '../components/RejoinCard';
+import { NAME_MAX, nameProblem } from '../auth/names';
 
-export const MAX_NAME = 20;
 const NAME_KEY = 'rebus.guestName';
 
 const cleanPin = (value) => value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
@@ -27,10 +27,12 @@ function saveName(name) {
 
 /**
  * Players join with the game PIN and a display name, no account needed.
- * The server answers with a guest token that works only for that room.
+ * The browser keeps one guest identity (its token) across rooms: it is sent
+ * with every guest join, and the server just renames that guest.
  */
 export default function JoinScreen() {
-  const { user, enterAsGuest } = useAuth();
+  const { user, token, enterAsGuest } = useAuth();
+  const guestToken = user?.is_guest ? token : null;
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [pin, setPin] = useState(() => cleanPin(params.get('pin') ?? ''));
@@ -46,10 +48,12 @@ export default function JoinScreen() {
     setNameError(null);
     if (pin.length < 4) return setError('Enter the game PIN shown on the host screen.');
     if (!trimmed) return setNameError('Enter a name so others know who you are.');
+    const problem = nameProblem(trimmed);
+    if (problem) return setNameError(problem);
 
     setBusy(true);
     try {
-      const { token, user: guest, room } = await joinAsGuest(pin, trimmed);
+      const { token, user: guest, room } = await joinAsGuest(pin, trimmed, guestToken);
       saveName(trimmed);
       enterAsGuest({ token, user: guest });
       navigate(`/room/${room.code ?? pin}`);
@@ -92,7 +96,7 @@ export default function JoinScreen() {
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            maxLength={MAX_NAME}
+            maxLength={NAME_MAX}
             autoComplete="nickname"
             placeholder="e.g. Sam"
             aria-invalid={nameError ? 'true' : undefined}
@@ -126,9 +130,13 @@ export default function JoinScreen() {
         )}
       </div>
       <p className="note">
-        Hosting a game?{' '}
+        Have an account or hosting?{' '}
         <Link className="link-btn" to="/login">
-          Host login
+          Log in
+        </Link>{' '}
+        ·{' '}
+        <Link className="link-btn" to="/signup">
+          Sign up
         </Link>
       </p>
     </main>

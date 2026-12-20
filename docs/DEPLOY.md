@@ -19,6 +19,7 @@
 | `VITE_REVERB_HOST` | `ws.<domain>` | Host only: no `wss://` and no port. |
 | `VITE_REVERB_PORT` | `443` | The public port Nginx listens on, not Reverb's internal 8080. |
 | `VITE_REVERB_SCHEME` | `https` | Makes the client use `wss://`. |
+| `VITE_GOOGLE_CLIENT_ID` | your Google OAuth web client id | Optional. Must be the same id as the backend's `GOOGLE_CLIENT_ID`. Left empty, the Google button is hidden (the backend answers 503 without its own id). In Google Cloud Console, add the Vercel site (and `http://localhost:5173` for dev) to the client's **Authorized JavaScript origins**. |
 
 For local development, copy `.env.example` to `.env.local`. It points at `http://localhost:8000` and Reverb on `localhost:8080` over `http`.
 
