@@ -68,6 +68,12 @@ export function AuthProvider({ children }) {
     setState({ token, user, status: 'authed' });
   }, []);
 
+  // Fresh XP from a game (an account's own entry), so Home shows the new level without a reload.
+  const setXp = useCallback((xp) => {
+    if (!xp) return;
+    setState((s) => (s.user && !s.user.is_guest ? { ...s, user: { ...s.user, xp } } : s));
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await authApi.logout();
@@ -78,8 +84,8 @@ export function AuthProvider({ children }) {
   }, [signOutLocally]);
 
   const value = useMemo(
-    () => ({ ...state, login, register, googleSignIn, enterAsGuest, logout, retry: verify }),
-    [state, login, register, googleSignIn, enterAsGuest, logout, verify],
+    () => ({ ...state, login, register, googleSignIn, enterAsGuest, logout, setXp, retry: verify }),
+    [state, login, register, googleSignIn, enterAsGuest, logout, setXp, verify],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

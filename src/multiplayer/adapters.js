@@ -5,6 +5,8 @@
 // RoomPlayerResource). Broadcast payloads are not built on the backend yet;
 // EVENT_ADAPTERS below documents what the client expects for each event.
 
+import { toXpList, toXpProfile } from '../xp/xp';
+
 const MODES = { target_word: 'word', complete_sentence: 'sentence' };
 const unwrap = (x) => (x && typeof x === 'object' && 'data' in x ? x.data : x);
 const time = (iso) => (iso ? Date.parse(iso) : NaN);
@@ -130,6 +132,10 @@ export function toRoomState(body, receivedAt = Date.now()) {
         : null,
     winnerIds: s.winner_ids ?? null,
     answer: toAnswer(s.answer, round?.number),
+    // XP per player: the ended round's in the intermission, the whole game's when finished.
+    xp: phase === 'between' && round ? xpFor(s.xp, round.number) : phase === 'finished' ? xpFor(s.xp, 'match') : null,
+    // This viewer's XP profile (guests: not eligible, with the sign-up message).
+    myXp: toXpProfile(me.xp),
     // The admin host watches without playing (is_player false); older servers had no is_player.
     viewer: { isHost: Boolean(me.is_host), isPlayer: me.is_player ?? true },
     // What this player did in the current (or just-ended) round.
@@ -137,6 +143,12 @@ export function toRoomState(body, receivedAt = Date.now()) {
       ? { round: round.number, solved: Boolean(me.answered_correctly), points: Number(me.round_points) || 0 }
       : null,
   };
+}
+
+/** { scope: round number | 'match', entries } or null without an XP list. */
+function xpFor(list, scope) {
+  const entries = toXpList(list);
+  return entries ? { scope, entries } : null;
 }
 
 const playersFrom = (e) => {
@@ -156,8 +168,8 @@ const optionalTime = (iso) => (iso ? Date.parse(iso) : null);
  *   AnswerResult       { round, user_id, name, correct, points }   (correct answers only)
  *   ScoreboardUpdated  { scoreboard }
  *   RoundEnded         { round, is_last_round, next_round_at, results: [{ user_id, correct, points }], scoreboard,
- *                        answer: { text, tile_ids, explanation, fun_fact } }
- *   MatchEnded         { scoreboard, winner_ids }
+ *                        answer: { text, tile_ids, explanation, fun_fact }, xp: [XP entry] (this round's) }
+ *   MatchEnded         { scoreboard, winner_ids, xp: [XP entry] (the whole game's, finish bonus included) }
  *   HostChanged        { host_id, host_name, previous_host_id, reason: left|disconnected }   (lobby)
  *   RoomClosed         { reason: host_left }
  * Events are sent with broadcastAs() = class name, so they are listened to as ".Name".
@@ -198,6 +210,7 @@ export const EVENT_ADAPTERS = {
     nextRoundAt: optionalTime(e.next_round_at),
     results: (e.results ?? []).map((r) => ({ userId: r.user_id, correct: Boolean(r.correct), points: Number(r.points) || 0 })),
     answer: toAnswer(e.answer, roundNumber(e)),
+    xp: xpFor(e.xp, roundNumber(e)),
   }),
   // Lobby only: the host left or dropped off, and hosting passed to a member.
   HostChanged: (e) => ({
@@ -209,7 +222,12 @@ export const EVENT_ADAPTERS = {
   }),
   // The host left the lobby and no member could take over.
   RoomClosed: (e) => ({ type: 'ROOM_CLOSED', reason: e.reason ?? 'host_left' }),
-  MatchEnded: (e) => ({ type: 'MATCH_ENDED', players: playersFrom(e), winnerIds: e.winner_ids ?? null }),
+  MatchEnded: (e) => ({
+    type: 'MATCH_ENDED',
+    players: playersFrom(e),
+    winnerIds: e.winner_ids ?? null,
+    xp: xpFor(e.xp, 'match'),
+  }),
 };
 
 /** Presence channel members are whatever the channel auth callback returns. */

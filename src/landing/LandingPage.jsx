@@ -46,7 +46,7 @@ const FEATURES = [
   { icon: '👥', title: 'Up to 20 friends', text: 'One PIN, one room, everyone racing the same clock.' },
   { icon: '🏆', title: 'Leaderboards', text: 'Sign up to keep your scores and see where you rank.' },
   { icon: '📅', title: 'Daily puzzle', text: 'A fresh rebus every day to keep your streak alive.', soon: true },
-  { icon: '⭐', title: 'XP and levels', text: 'Earn XP for every game and level up as you go.', soon: true },
+  { icon: '⭐', title: 'XP and levels', text: 'Earn XP for right answers, speed and streaks, and climb the weekly board.' },
 ];
 
 /** The public front page for signed-out visitors. */

@@ -23,3 +23,33 @@ export async function fetchLeaderboard(limit = LEADERBOARD_LIMIT) {
     me: body?.me ? toEntry(body.me) : null,
   };
 }
+
+// XP leaderboards (Trivia-BE XpLeaderboardController), accounts only: guests get
+// 403 code "account_required". Cached for 60 s on the server.
+//   GET /api/leaderboards/weekly | /api/leaderboards/all-time ->
+//   { data: { period: weekly|all_time, timezone, starts_at, resets_at (null for all-time),
+//             entries: [{ rank, user_id, name, xp, level }] (top 50, ties share a rank),
+//             me: { rank | null, user_id, name, xp, level } } }
+// me.rank is null until the caller has XP in that period. level is the overall level.
+export const XP_PERIODS = ['weekly', 'all-time'];
+
+const toXpRow = (e) => ({
+  rank: e.rank ?? null,
+  id: e.user_id,
+  name: e.name,
+  xp: Number(e.xp) || 0,
+  level: e.level ?? null,
+});
+
+export async function fetchXpLeaderboard(period) {
+  if (!XP_PERIODS.includes(period)) throw new Error(`Unknown XP leaderboard: ${period}`);
+  const body = await apiRequest(`/api/leaderboards/${period}`);
+  const d = body?.data ?? {};
+  return {
+    period: d.period ?? period,
+    timezone: d.timezone ?? null,
+    resetsAt: d.resets_at ? Date.parse(d.resets_at) : null,
+    entries: (d.entries ?? []).map(toXpRow),
+    me: d.me ? toXpRow(d.me) : null,
+  };
+}

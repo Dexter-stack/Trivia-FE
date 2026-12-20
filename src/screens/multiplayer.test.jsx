@@ -6,7 +6,7 @@ import { setToken } from '../api/token';
 import { ApiError } from '../api/client';
 import { toRoom, toRoomState } from '../multiplayer/adapters';
 import { createFakeEcho } from '../test/fakeEcho';
-import { HOST_ID, events, host, player, serverRoom, serverRound, serverState } from '../test/serverFixtures';
+import { HOST_ID, events, guestXpEntry, host, player, serverRoom, serverRound, serverState, xpEntry } from '../test/serverFixtures';
 import { jsonResponse } from '../test/fakeFetch';
 import * as authApi from '../api/auth';
 import * as roomsApi from '../api/rooms';
@@ -822,3 +822,79 @@ describe('member hosting: hand-over and closing', () => {
   });
 });
 
+describe('XP', () => {
+  const roundXp = xpEntry(1, {
+    earned: 142,
+    breakdown: { correct_answer: 100, speed_bonus: 32, streak_bonus: 10, game_finished: 0 },
+    total: 442,
+    level: 3,
+    into: 42,
+    forNext: 500,
+    levelUp: true,
+  });
+
+  it("shows an account its round XP, the game's XP at the end, and the new level on Home", async () => {
+    const user = userEvent.setup();
+    signIn({ id: 1, name: 'Ann', xp: { eligible: true, total: 300, level: 2, into: 200, forNext: 300, message: null } });
+    mockRoom(serverRoom({ status: 'playing', current_round: serverRound(1) }));
+    renderApp('/room/ABC234');
+    expect(await screen.findByRole('button', { name: 'Check Answer' })).toBeInTheDocument();
+
+    emit('RoundEnded', events.roundEnded(1, [player(1, 'Ann', 92), player(2, 'Bob')], { xp: [roundXp, xpEntry(2, { earned: 0 })] }));
+    const card = within(await screen.findByRole('region', { name: 'XP this round' }));
+    expect(card.getByText(/\+142 XP/)).toBeInTheDocument();
+    const parts = within(card.getByRole('list', { name: 'Where it came from' })).getAllByRole('listitem');
+    expect(parts.map((li) => li.textContent)).toEqual(['Correct answer +100', 'Speed bonus +32', 'Streak +10']);
+    expect(card.getByRole('status')).toHaveTextContent("Level up! You're level 3");
+    const bar = card.getByRole('progressbar', { name: 'Progress to level 4' });
+    expect(bar).toHaveAttribute('aria-valuenow', '42');
+    expect(bar).toHaveAttribute('aria-valuemax', '500');
+
+    const gameXp = xpEntry(1, {
+      earned: 167,
+      breakdown: { correct_answer: 100, speed_bonus: 32, streak_bonus: 10, game_finished: 25 },
+      total: 467,
+      level: 3,
+      into: 67,
+      forNext: 500,
+    });
+    emit('MatchEnded', events.matchEnded([player(1, 'Ann', 92), player(2, 'Bob')], [1], [gameXp]));
+    const game = within(await screen.findByRole('region', { name: 'XP this game' }));
+    expect(game.getByText(/\+167 XP/)).toBeInTheDocument();
+    expect(game.getByText('Finished the game')).toBeInTheDocument();
+    expect(game.queryByText(/Level up/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'Back to Home' }));
+    const level = within(await screen.findByRole('region', { name: 'Your level' }));
+    expect(level.getByText('Level 3')).toBeInTheDocument();
+    expect(level.getByText('467 XP in total ·')).toBeInTheDocument();
+    expect(level.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '67');
+  });
+
+  it('shows guests the sign-up message instead of XP', async () => {
+    signIn({ id: 12, name: 'Sam', is_guest: true });
+    mockRoom(serverRoom({ status: 'playing', current_round: serverRound(1), players: [player(1, 'Ann'), player(12, 'Sam', 0, { guest: true })] }), { meId: 12 });
+    renderApp('/room/ABC234');
+    expect(await screen.findByRole('button', { name: 'Check Answer' })).toBeInTheDocument();
+
+    emit('RoundEnded', events.roundEnded(1, [player(1, 'Ann'), player(12, 'Sam', 0, { guest: true })], { xp: [roundXp, guestXpEntry(12)] }));
+    const card = within(await screen.findByRole('region', { name: 'XP' }));
+    expect(card.getByText('Sign up to save your XP')).toBeInTheDocument();
+    expect(card.getByRole('link', { name: 'Sign up' })).toHaveAttribute('href', '/signup');
+    expect(screen.queryByText(/\+142 XP/)).not.toBeInTheDocument();
+  });
+
+  it('brings the round XP back after a reload between rounds, and shows nothing without an XP list', async () => {
+    signIn({ id: 1, name: 'Ann' });
+    const raw = serverRoom({ status: 'playing', current_round: serverRound(1) });
+    mockRoom(raw, { phase: 'intermission', xp: [roundXp] });
+    const first = renderApp('/room/ABC234');
+    expect(within(await screen.findByRole('region', { name: 'XP this round' })).getByText(/\+142 XP/)).toBeInTheDocument();
+    first.unmount();
+
+    mockRoom(raw, { phase: 'intermission' }); // older servers: no xp
+    renderApp('/room/ABC234');
+    expect(await screen.findByRole('status', { name: 'Round over' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /XP/ })).not.toBeInTheDocument();
+  });
+});

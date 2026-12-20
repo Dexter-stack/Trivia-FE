@@ -1,11 +1,21 @@
 import AnswerReveal from './AnswerReveal';
+import XpCard from '../xp/XpCard';
 import ScoreReveal from './ScoreReveal';
 import { standings } from './roomReducer';
 import { ordinal } from '../ui/look';
 import { useCountdown } from './useCountdown';
 
 /** Between rounds: who solved it, points gained this round, and when the next one starts. */
-export default function RoundResults({ intermission, players, meId, clockOffset = 0, answer = null, round = null }) {
+export default function RoundResults({
+  intermission,
+  players,
+  meId,
+  clockOffset = 0,
+  answer = null,
+  round = null,
+  xp = null, // this player's XP entry for the round
+  xpFrom = null, // guests: where sign-up comes back to
+}) {
   const left = useCountdown(intermission?.nextRoundAt ?? 0, clockOffset);
   const seconds = Math.ceil(left / 1000);
 
@@ -49,6 +59,8 @@ export default function RoundResults({ intermission, players, meId, clockOffset 
           <p className="verdict__rank">You&apos;re in {ordinal(mine.rank)} place</p>
         </div>
       )}
+
+      <XpCard entry={xp} scope="round" from={xpFrom} />
 
       <AnswerReveal answer={answer} round={round} />
 
