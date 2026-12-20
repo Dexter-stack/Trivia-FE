@@ -21,7 +21,7 @@ Kahoot-style multiplayer Rebus & Sentence Builder trivia game. Hosts log in; pla
 - Laravel Echo + pusher-js (Reverb uses the Pusher protocol)
 - Auth: Sanctum API token (stored securely, sent as `Authorization: Bearer`), from `/api/login`, `/api/register` or `/api/auth/google` (accounts, including admin hosts), or from `POST /api/rooms/{code}/guest` (guests)
 - Google sign-in: Google Identity Services, shown only when `VITE_GOOGLE_CLIENT_ID` is set (the same client id as the backend's `GOOGLE_CLIENT_ID`)
-- Env vars (Vercel): `VITE_API_URL`, `VITE_REVERB_HOST`, `VITE_REVERB_PORT`, `VITE_REVERB_APP_KEY` (the older `VITE_REVERB_KEY` also works), `VITE_REVERB_SCHEME`, and optionally `VITE_GOOGLE_CLIENT_ID`
+- Env vars (Vercel): `VITE_API_URL`, `VITE_REVERB_HOST`, `VITE_REVERB_PORT`, `VITE_REVERB_APP_KEY` (the older `VITE_REVERB_KEY` also works), `VITE_REVERB_SCHEME`, and optionally `VITE_GOOGLE_CLIENT_ID` and `VITE_SITE_URL`
 
 ## Game rules (must implement)
 1. Each round shows a badge ("Target Word" or "Complete Sentence"), the Category/Clue, and a scrambled bank of clickable tiles.
@@ -40,7 +40,8 @@ Round shape: `{ id, mode: "word"|"sentence", category, tiles: [{ id, type, displ
 In multiplayer the client must NOT have solutions. It submits its tile order to the server and gets a result back.
 
 ## Multiplayer screens
-- Join (front page, for signed-out visitors and guests): Game PIN + Your name → Join, with "Log in" and "Sign up" links. A room link or QR code opened while signed out lands here with the PIN filled in. A taken name shows under the name field.
+- Landing (`/` for signed-out visitors): hero "Guess the picture. Beat your friends." with "Play now as guest" (→ `/join`) and "Sign up", a looping hero rebus, "How it works" (Join, Race, Score, Win demos), the two game modes, a features strip (unreleased ones marked "Coming soon") and a closing call to action. Demos play only while on screen; with reduced motion they show their finished frame. Don't scale anything that shows an emoji in an animation (Chrome redraws the glyph every frame and blocks the page): slide it instead. Head tags and the share image are in `index.html` and `public/`; `VITE_SITE_URL` makes their links absolute. Keep Lighthouse performance at 90 or more: the game, room, solo, leaderboard and admin screens load lazily, and pusher-js stays out of the first load.
+- Join (`/join`, and `/` for guests): Game PIN + Your name → Join, with "Log in" and "Sign up" links. A room link or QR code opened while signed out lands on `/?pin=CODE`, which shows this form with the PIN filled in. A taken name shows under the name field.
 - Login and Sign up (with Google when configured). A guest's name is filled in on Sign up, and both return to the page the guest came from. A guest can still open Login, e.g. to host.
 - Home (accounts): "Host a match" (difficulty picker, rounds capped per difficulty, "I'll play too" box, create room) and join by code.
 - Lobby: game PIN, player list (max 20; guests tagged "guest"). Only the current host sees Start (disabled until a player joins) and the share link with a QR code. After a hand-over, show "you're the host now" or "X is hosting now". If the room closes, show "The host left: this room has closed".
