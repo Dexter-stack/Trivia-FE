@@ -31,7 +31,7 @@ describe('landing page', () => {
     // Unreleased features are marked; the live ones are not.
     const features = within(screen.getByRole('region', { name: 'Made for game night' })).getAllByRole('listitem');
     const soon = features.filter((li) => within(li).queryByText('Coming soon')).map((li) => within(li).getByRole('heading').textContent);
-    expect(soon).toEqual(['Daily puzzle', 'XP and levels']);
+    expect(soon).toEqual(['Daily puzzle']);
 
     // Reduced motion: each demo shows its finished frame, without timers.
     expect(document.querySelector('.lp-word')).toHaveTextContent('BELIEF');

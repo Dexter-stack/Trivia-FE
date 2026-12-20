@@ -4,6 +4,8 @@ import { useAuth } from '../auth/AuthContext';
 import { createRoom, joinRoom } from '../api/rooms';
 import Avatar from '../components/Avatar';
 import RejoinCard from '../components/RejoinCard';
+import { LevelBar } from '../xp/XpCard';
+import { fmt } from '../ui/look';
 import { DEFAULT_DIFFICULTY, DIFFICULTIES, maxRoundsFor } from '../multiplayer/difficulty';
 
 const DEFAULT_ROUNDS = 10;
@@ -65,6 +67,18 @@ export default function HomeScreen() {
           Log out
         </button>
       </div>
+
+      {user?.xp?.eligible && user.xp.level != null && (
+        <section className="card xp-home" aria-label="Your level">
+          <LevelBar level={user.xp.level} into={user.xp.into} forNext={user.xp.forNext} />
+          <p className="xp-home__total">
+            {fmt(user.xp.total)} XP in total ·{' '}
+            <Link className="link-btn" to="/leaderboard?board=weekly">
+              XP leaderboard
+            </Link>
+          </p>
+        </section>
+      )}
 
       {user && <RejoinCard userId={user.id} />}
 

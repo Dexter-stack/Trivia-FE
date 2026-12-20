@@ -19,6 +19,8 @@ export const initialRoomState = {
   viewer: null, // { isHost, isPlayer } from the state snapshot
   answer: null, // { round, text, tileIds, explanation, funFact } of the ended round
   hostNotice: null, // { hostId, hostName, reason } after a hand-over
+  xp: null, // { scope: round number | 'match', entries: [XP entry] } for the ended round or game
+  myXp: null, // this viewer's XP profile, from the state snapshot
 };
 
 function mergePlayers(current, incoming) {
@@ -81,6 +83,8 @@ export function roomReducer(state, action) {
         me: snap.me,
         viewer: snap.viewer ?? state.viewer,
         answer: snap.answer ?? null,
+        xp: snap.xp ?? null,
+        myXp: snap.myXp ?? state.myXp,
         error: null,
         syncError: null,
       };
@@ -132,6 +136,7 @@ export function roomReducer(state, action) {
         solvedBy: [],
         intermission: null,
         answer: null,
+        xp: null,
       };
     }
 
@@ -169,6 +174,7 @@ export function roomReducer(state, action) {
           results: action.results ?? [],
         },
         answer: action.answer ?? state.answer,
+        xp: action.xp ?? state.xp,
       };
     }
 
@@ -193,6 +199,8 @@ export function roomReducer(state, action) {
         phase: 'finished',
         intermission: null,
         winnerIds: action.winnerIds ?? null,
+        // The game's XP; keep a round's only if the game's never comes.
+        xp: action.xp ?? (state.xp?.scope === 'match' ? state.xp : null),
       };
 
     default:

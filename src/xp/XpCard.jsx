@@ -1,0 +1,109 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import { prefersReducedMotion, useCountUp } from '../ui/motion';
+import { fmt } from '../ui/look';
+import { GUEST_XP_PROMPT, levelProgress } from './xp';
+
+const PARTS = [
+  ['correct', 'Correct answer'],
+  ['speed', 'Speed bonus'],
+  ['streak', 'Streak'],
+  ['finished', 'Finished the game'],
+];
+
+/**
+ * The level bar, filling from `from` to `to` (0..1) once shown.
+ * With reduced motion it is drawn at `to` straight away.
+ */
+export function LevelBar({ level, into, forNext, from = null, label }) {
+  const to = levelProgress({ into, forNext }) ?? 0;
+  const [shown, setShown] = useState(() => (prefersReducedMotion() || from == null ? to : from));
+
+  useEffect(() => {
+    if (shown === to) return undefined;
+    const frame = requestAnimationFrame(() => requestAnimationFrame(() => setShown(to)));
+    return () => cancelAnimationFrame(frame);
+  }, [to, shown]);
+
+  return (
+    <div className="xp-level">
+      <div className="xp-level__row">
+        <span className="xp-level__badge">Level {level}</span>
+        {forNext != null && into != null && (
+          <span className="xp-level__left">
+            {fmt(into)} / {fmt(forNext)} XP
+          </span>
+        )}
+      </div>
+      <div
+        className="xp-bar"
+        role="progressbar"
+        aria-label={label ?? `Progress to level ${level + 1}`}
+        aria-valuemin={0}
+        aria-valuemax={forNext ?? 0}
+        aria-valuenow={into ?? 0}
+      >
+        <span className="xp-bar__fill" style={{ transform: `scaleX(${shown})` }} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * XP the current player earned this round (`scope` "round") or this game ("game").
+ * Guests earn none: they see the server's sign-up message instead (`from` = where to come back to).
+ */
+export default function XpCard({ entry, scope = 'round', from = null }) {
+  if (!entry) return null;
+  if (!entry.eligible) {
+    return (
+      <section className="card xp-card xp-card--guest" aria-label="XP">
+        <p className="xp-card__guest">
+          <span aria-hidden="true">⭐ </span>
+          {entry.message ?? GUEST_XP_PROMPT}
+        </p>
+        <Link className="btn btn--green btn--small" to="/signup" state={from ? { from } : undefined}>
+          Sign up
+        </Link>
+      </section>
+    );
+  }
+  return <EarnedXp entry={entry} scope={scope} />;
+}
+
+function EarnedXp({ entry, scope }) {
+  const earned = useCountUp(0, entry.earned, { duration: 900 });
+  const parts = entry.breakdown ? PARTS.filter(([key]) => entry.breakdown[key] > 0) : [];
+  // The bar starts where it stood before this XP, or empty after a level-up.
+  const before = entry.levelUp || entry.into == null || !entry.forNext ? 0 : Math.max(0, entry.into - entry.earned) / entry.forNext;
+
+  return (
+    <section className="card xp-card" aria-label={scope === 'game' ? 'XP this game' : 'XP this round'}>
+      <div className="xp-card__head">
+        <p className="xp-card__earned">
+          <span className="sr-only">You earned </span>+{fmt(earned)} XP
+        </p>
+        <span className="xp-card__scope">{scope === 'game' ? 'this game' : 'this round'}</span>
+      </div>
+      {parts.length > 0 ? (
+        <ul className="xp-card__parts" aria-label="Where it came from">
+          {parts.map(([key, label], i) => (
+            <li key={key} style={{ '--i': i }}>
+              {label} <b>+{fmt(entry.breakdown[key])}</b>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        entry.earned === 0 && <p className="xp-card__none">No XP this time. Solve the next one!</p>
+      )}
+      {entry.levelUp && (
+        <p className="xp-card__levelup" role="status">
+          Level up! You&apos;re level {entry.level}
+        </p>
+      )}
+      {entry.level != null && (
+        <LevelBar level={entry.level} into={entry.into} forNext={entry.forNext} from={before} />
+      )}
+    </section>
+  );
+}

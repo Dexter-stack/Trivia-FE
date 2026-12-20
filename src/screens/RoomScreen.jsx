@@ -10,11 +10,12 @@ import HostRound from '../multiplayer/HostRound';
 import RoundResults from '../multiplayer/RoundResults';
 import Results from '../multiplayer/Results';
 import { forgetRoom, rememberRoom } from '../multiplayer/lastRoom';
+import { profileFromEntry } from '../xp/xp';
 
 export default function RoomScreen() {
   const code = useParams().code.toUpperCase();
   const navigate = useNavigate();
-  const { user, token } = useAuth();
+  const { user, token, setXp } = useAuth();
   // Any signed-in member can host (guests can't).
   const canHost = Boolean(user) && !user.is_guest;
   const meId = user?.id;
@@ -32,6 +33,14 @@ export default function RoomScreen() {
     if (phase === 'finished' || phase === 'error' || phase === 'closed') forgetRoom(code);
     else if (phase !== 'loading' && meId != null) rememberRoom(code, meId);
   }, [phase, code, meId]);
+
+  // This player's XP for the ended round or game (watching hosts have none).
+  const myXp = state.xp?.entries.find((e) => String(e.userId) === String(meId)) ?? null;
+  // Keep the account's level up to date for Home, from game XP or the state snapshot.
+  useEffect(() => {
+    const fresh = profileFromEntry(myXp) ?? (state.myXp?.eligible ? state.myXp : null);
+    if (fresh) setXp(fresh);
+  }, [myXp, state.myXp, setXp]);
 
   const onScore = useCallback((score) => setMyScore(meId, score), [meId, setMyScore]);
 
@@ -159,6 +168,8 @@ export default function RoomScreen() {
           clockOffset={round?.clockOffset}
           answer={state.answer}
           round={round}
+          xp={state.xp?.scope === round?.number ? myXp : null}
+          xpFrom={user?.is_guest ? `/room/${code}` : null}
         />
       )}
 
@@ -171,6 +182,7 @@ export default function RoomScreen() {
           difficulty={room.difficulty}
           canHost={canHost}
           guestFrom={user?.is_guest ? `/room/${code}` : null}
+          xp={state.xp?.scope === 'match' ? myXp : null}
         />
       )}
     </main>

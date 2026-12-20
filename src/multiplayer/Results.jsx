@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import Avatar from '../components/Avatar';
 import Confetti from '../components/Confetti';
 import AccountPrompt from '../components/AccountPrompt';
+import XpCard from '../xp/XpCard';
 import { createRoom } from '../api/rooms';
 import { standings } from './roomReducer';
 import { fmt, ordinal } from '../ui/look';
@@ -21,7 +22,16 @@ function PodiumSpot({ player, place }) {
   );
 }
 
-export default function Results({ players, meId, winnerIds, roundsTotal, difficulty = null, canHost = false, guestFrom = null }) {
+export default function Results({
+  players,
+  meId,
+  winnerIds,
+  roundsTotal,
+  difficulty = null,
+  canHost = false,
+  guestFrom = null,
+  xp = null, // this player's XP entry for the whole game
+}) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -81,6 +91,8 @@ export default function Results({ players, meId, winnerIds, roundsTotal, difficu
         </section>
       )}
 
+      {xp?.eligible && <XpCard entry={xp} scope="game" />}
+
       {ranked.length > 3 && (
         <ol className="rest-list" aria-label="Leaderboard">
           {ranked.slice(3).map((p) => (
@@ -96,7 +108,12 @@ export default function Results({ players, meId, winnerIds, roundsTotal, difficu
       )}
 
       {/* Guests only: keep this match's score by signing up (guestFrom = where to come back to). */}
-      {guestFrom && <AccountPrompt from={guestFrom} />}
+      {guestFrom && (
+        <AccountPrompt
+          from={guestFrom}
+          text="You're playing as a guest. Create an account to keep this match's score, earn XP and level up, and get on the leaderboard."
+        />
+      )}
 
       <div className="grow" />
       {error && (
