@@ -12,10 +12,10 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(() => setToken(null));
 
 describe('auth flow', () => {
-  it('shows signed-out users the PIN join screen, with a host login that leads home', async () => {
+  it('the PIN join screen has a host login that leads home', async () => {
     const user = userEvent.setup();
     authApi.login.mockResolvedValue({ token: 'tok-1', user: { id: 1, name: 'Ann' } });
-    renderApp('/');
+    renderApp('/join');
 
     expect(await screen.findByRole('heading', { name: 'Join a game' })).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Log in' }));
@@ -51,7 +51,7 @@ describe('auth flow', () => {
 
     authApi.fetchMe.mockRejectedValueOnce(new ApiError('Unauthenticated.', 401));
     renderApp('/');
-    expect(await screen.findByRole('heading', { name: 'Join a game' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Guess the picture. Beat your friends.' })).toBeInTheDocument();
     expect(getToken()).toBeNull();
   });
 
@@ -62,7 +62,7 @@ describe('auth flow', () => {
     authApi.logout.mockResolvedValue();
     renderApp('/');
     await user.click(await screen.findByRole('button', { name: 'Log out' }));
-    expect(await screen.findByRole('heading', { name: 'Join a game' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Guess the picture. Beat your friends.' })).toBeInTheDocument();
     expect(getToken()).toBeNull();
   });
 

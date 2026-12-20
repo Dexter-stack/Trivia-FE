@@ -20,6 +20,7 @@
 | `VITE_REVERB_PORT` | `443` | The public port Nginx listens on, not Reverb's internal 8080. |
 | `VITE_REVERB_SCHEME` | `https` | Makes the client use `wss://`. |
 | `VITE_GOOGLE_CLIENT_ID` | your Google OAuth web client id | Optional. Must be the same id as the backend's `GOOGLE_CLIENT_ID`. Left empty, the Google button is hidden (the backend answers 503 without its own id). In Google Cloud Console, add the Vercel site (and `http://localhost:5173` for dev) to the client's **Authorized JavaScript origins**. |
+| `VITE_SITE_URL` | `https://play.<domain>` (or your Vercel URL) | Optional. The site's public address, no trailing slash. Used for the landing page's canonical link and the absolute share-image URL in its Open Graph tags (`public/og-image.png`). Left empty, those two tags are left out and the image URL stays relative, which some link previews ignore. |
 
 For local development, copy `.env.example` to `.env.local`. It points at `http://localhost:8000` and Reverb on `localhost:8080` over `http`.
 
@@ -32,7 +33,7 @@ For local development, copy `.env.example` to `.env.local`. It points at `http:/
    - Output directory: `dist`
    - Install command: `npm install`
    - Node.js version (Settings → Build & Development Settings): **24.x**. `package.json` requires Node 22.22 or newer.
-3. **Add the five variables** under Settings → Environment Variables, for **Production**.
+3. **Add the variables above** under Settings → Environment Variables, for **Production**.
    - If you also want preview deployments to work against the live API, add the same values for **Preview**, and see the CORS note below.
 4. **Deploy.** `vercel.json` sends every path to `index.html`, so links like `/room/ABC234` and page refreshes work.
 5. **Custom domain** (optional): Settings → Domains → add `play.<domain>` or the root domain, and create the DNS record Vercel shows you.

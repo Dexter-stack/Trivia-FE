@@ -9,11 +9,18 @@ const PIECES = Array.from({ length: 36 }, (_, i) => ({
   round: i % 3 === 0,
 }));
 
-/** A one-off burst of falling confetti (decoration; skipped with reduced motion). */
-export default function Confetti({ delay = 0 }) {
+/**
+ * A one-off burst of falling confetti (decoration; skipped with reduced motion).
+ * `contained` keeps it inside the nearest positioned parent instead of the whole screen.
+ */
+export default function Confetti({ delay = 0, contained = false }) {
   if (prefersReducedMotion()) return null;
   return (
-    <div className="confetti" aria-hidden="true" style={{ '--start': `${delay}s` }}>
+    <div
+      className={`confetti${contained ? ' confetti--contained' : ''}`}
+      aria-hidden="true"
+      style={{ '--start': `${delay}s` }}
+    >
       {PIECES.map((p, i) => (
         <span
           key={i}

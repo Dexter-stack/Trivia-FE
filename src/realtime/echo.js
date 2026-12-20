@@ -2,9 +2,9 @@
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 import { apiBaseUrl } from '../api/client';
+import { currentEcho, disconnectEcho, rememberEcho } from './connection';
 
-let instance = null;
-let instanceToken = null;
+export { disconnectEcho };
 
 export function echoConfig(token, env = import.meta.env) {
   const scheme = env.VITE_REVERB_SCHEME || 'https';
@@ -26,15 +26,10 @@ export function echoConfig(token, env = import.meta.env) {
 }
 
 export function getEcho(token) {
-  if (instance && instanceToken === token) return instance;
+  const live = currentEcho(token);
+  if (live) return live;
   disconnectEcho();
-  instance = new Echo(echoConfig(token));
-  instanceToken = token;
-  return instance;
-}
-
-export function disconnectEcho() {
-  instance?.disconnect();
-  instance = null;
-  instanceToken = null;
+  const echo = new Echo(echoConfig(token));
+  rememberEcho(echo, token);
+  return echo;
 }
