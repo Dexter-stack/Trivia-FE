@@ -25,6 +25,7 @@ export function toPlayer(player) {
     name: p.name ?? 'Player',
     score: Number(p.score) || 0,
     connected: p.connected ?? true,
+    isGuest: Boolean(p.is_guest),
   };
 }
 
@@ -55,7 +56,10 @@ export function toRoom(room, receivedAt = Date.now()) {
   return {
     code: r.code,
     status: r.status, // lobby | playing | finished
-    hostId: r.host_id,
+    hostId: r.host_id ?? r.host?.id,
+    hostName: r.host?.name ?? null,
+    // The share link (FRONTEND_URL/room/CODE); older servers don't send it.
+    joinUrl: r.join_url ?? null,
     maxPlayers: r.max_players ?? 20,
     roundsTotal: r.rounds_total ?? null,
     roundSeconds: r.round_seconds ?? null,
@@ -144,6 +148,8 @@ const optionalTime = (iso) => (iso ? Date.parse(iso) : null);
  *   ScoreboardUpdated  { scoreboard }
  *   RoundEnded         { round, is_last_round, next_round_at, results: [{ user_id, correct, points }], scoreboard }
  *   MatchEnded         { scoreboard, winner_ids }
+ *   HostChanged        { host_id, host_name, previous_host_id, reason: left|disconnected }   (lobby)
+ *   RoomClosed         { reason: host_left }
  * Events are sent with broadcastAs() = class name, so they are listened to as ".Name".
  */
 export const EVENT_ADAPTERS = {
@@ -182,6 +188,16 @@ export const EVENT_ADAPTERS = {
     nextRoundAt: optionalTime(e.next_round_at),
     results: (e.results ?? []).map((r) => ({ userId: r.user_id, correct: Boolean(r.correct), points: Number(r.points) || 0 })),
   }),
+  // Lobby only: the host left or dropped off, and hosting passed to a member.
+  HostChanged: (e) => ({
+    type: 'HOST_CHANGED',
+    hostId: e.host_id,
+    hostName: e.host_name ?? null,
+    previousHostId: e.previous_host_id ?? null,
+    reason: e.reason ?? 'left',
+  }),
+  // The host left the lobby and no member could take over.
+  RoomClosed: (e) => ({ type: 'ROOM_CLOSED', reason: e.reason ?? 'host_left' }),
   MatchEnded: (e) => ({ type: 'MATCH_ENDED', players: playersFrom(e), winnerIds: e.winner_ids ?? null }),
 };
 

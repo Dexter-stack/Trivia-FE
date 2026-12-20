@@ -1,8 +1,21 @@
 import { useState } from 'react';
 import Avatar from '../components/Avatar';
+import QrCode from '../components/QrCode';
+import { inviteUrl } from './share';
 import { POINTS_PER_ROUND } from '../game/scoring';
 
-export default function Lobby({ room, meId, online, onStart, onLeave }) {
+
+function HostNotice({ notice, meId }) {
+  if (!notice) return null;
+  const why = notice.reason === 'disconnected' ? 'The host dropped out' : 'The host left';
+  return (
+    <p className="host-notice" role="status">
+      {notice.hostId === meId ? `${why}: you're the host now.` : `${why}: ${notice.hostName ?? 'another player'} is hosting now.`}
+    </p>
+  );
+}
+
+export default function Lobby({ room, meId, online, notice = null, onStart, onLeave }) {
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -22,7 +35,7 @@ export default function Lobby({ room, meId, online, onStart, onLeave }) {
 
   const copyInvite = async () => {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/room/${room.code}`);
+      await navigator.clipboard.writeText(inviteUrl(room));
       setCopied(true);
     } catch {
       // Clipboard blocked: the code is on screen anyway.
@@ -32,6 +45,7 @@ export default function Lobby({ room, meId, online, onStart, onLeave }) {
   return (
     <>
       <p className="brand">[ REBUS PUZZLE GAME ]</p>
+      <HostNotice notice={notice} meId={meId} />
 
       <section className="card code-card" aria-label="Lobby">
         <span className="label">Join with room code</span>
@@ -45,6 +59,12 @@ export default function Lobby({ room, meId, online, onStart, onLeave }) {
         <button type="button" className="btn btn--blue btn--small" onClick={copyInvite}>
           {copied ? 'Link copied ✓' : 'Copy invite link'}
         </button>
+        {isHost && (
+          <div className="code-card__share">
+            <QrCode value={inviteUrl(room)} size={120} label={`Scan to join room ${room.code}`} />
+            <p className="code-card__url">{inviteUrl(room).replace(/^https?:\/\//, '')}</p>
+          </div>
+        )}
       </section>
 
       <section aria-label="Players">
@@ -64,6 +84,7 @@ export default function Lobby({ room, meId, online, onStart, onLeave }) {
                 <Avatar id={p.id} name={p.name} />
                 {p.name}
                 {p.id === meId && ' (you)'}
+                {p.isGuest && <span className="guest-tag">guest</span>}
                 {p.id === room.hostId && (
                   <span className="host-crown" aria-label="host" title="Host">
                     👑
@@ -79,7 +100,7 @@ export default function Lobby({ room, meId, online, onStart, onLeave }) {
 
       <div className="actionbar">
         <p className="match-info">
-          {room.roundsTotal && <span>{room.roundsTotal} rounds</span>}
+          {room.roundsTotal && <span>{room.roundsTotal} {room.roundsTotal === 1 ? 'round' : 'rounds'}</span>}
           {room.roundSeconds && <span>{room.roundSeconds} sec each</span>}
           <span>+{POINTS_PER_ROUND} per solve</span>
         </p>

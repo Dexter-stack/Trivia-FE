@@ -1,5 +1,5 @@
 // Payloads shaped like Trivia-BE's RoomResource / RoundResource / RoomPlayerResource.
-export const player = (user_id, name, score = 0) => ({ user_id, name, score, connected: true });
+export const player = (user_id, name, score = 0, { guest = false } = {}) => ({ user_id, name, score, connected: true, is_guest: guest });
 
 export function serverRound(number, { secondsLeft = 30, tiles } = {}) {
   const now = Date.now();
@@ -54,6 +54,8 @@ export const events = {
     scoreboard,
   }),
   matchEnded: (scoreboard, winner_ids) => ({ scoreboard, winner_ids }),
+  hostChanged: (host_id, host_name, previous_host_id = HOST_ID, reason = 'left') => ({ host_id, host_name, previous_host_id, reason }),
+  roomClosed: () => ({ reason: 'host_left' }),
 };
 
 /**

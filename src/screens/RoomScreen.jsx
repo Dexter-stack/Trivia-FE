@@ -15,19 +15,21 @@ export default function RoomScreen() {
   const code = useParams().code.toUpperCase();
   const navigate = useNavigate();
   const { user, token } = useAuth();
-  const isAdmin = Boolean(user?.is_admin);
-  const { state, connection, retry, start, leave, setMyScore } = useRoom(code, token, { isAdmin });
+  // Any signed-in member can host (guests can't).
+  const canHost = Boolean(user) && !user.is_guest;
+  const meId = user?.id;
+  const { state, connection, retry, start, leave, setMyScore } = useRoom(code, token, { canHost, meId });
   const [leaving, setLeaving] = useState(false);
   const { phase, room, round } = state;
-  const meId = user?.id;
   const myScore = room?.players.find((p) => p.id === meId)?.score ?? 0;
-  // The admin host watches and runs the match but doesn't play.
-  const hostOnly = state.viewer
-    ? state.viewer.isHost && !state.viewer.isPlayer
-    : Boolean(room) && room.hostId === meId && !room.players.some((p) => p.id === meId);
+  // The host can change hands in the lobby (HostChanged), so this follows room.hostId.
+  const isHost = Boolean(room) && room.hostId === meId;
+  const isPlaying = Boolean(room) && room.players.some((p) => p.id === meId);
+  // A host who doesn't play (admins by default) gets the big-screen views.
+  const hostOnly = isHost && !isPlaying;
   // Remember the room while it is open so Home can offer "Rejoin"; forget it once it's over or unreachable.
   useEffect(() => {
-    if (phase === 'finished' || phase === 'error') forgetRoom(code);
+    if (phase === 'finished' || phase === 'error' || phase === 'closed') forgetRoom(code);
     else if (phase !== 'loading' && meId != null) rememberRoom(code, meId);
   }, [phase, code, meId]);
 
@@ -35,13 +37,19 @@ export default function RoomScreen() {
 
   const onLeave = async () => {
     if (leaving) return;
-    // The host isn't a player, so there is nothing to leave: the room stays
-    // open and Home offers to reopen it.
-    if (hostOnly) {
+    const inLobby = room.status === 'lobby';
+    // A watching host mid-match has nothing to leave: the match runs on its
+    // timers, and Home offers to reopen it.
+    if (hostOnly && !inLobby) {
       navigate('/');
       return;
     }
-    if (room.status === 'playing' && !window.confirm('Leave the match? You keep your score but stop playing.')) return;
+    // In the lobby, the host leaving hands the room to a member (or closes it).
+    if (isHost && inLobby) {
+      if (!window.confirm('Leave this room? Hosting passes to another signed-in player, or the room closes if there is none.')) return;
+    } else if (!inLobby && !window.confirm('Leave the match? You keep your score but stop playing.')) {
+      return;
+    }
     setLeaving(true);
     try {
       await leave();
@@ -80,6 +88,21 @@ export default function RoomScreen() {
     );
   }
 
+  if (phase === 'closed') {
+    return (
+      <main className="app">
+        <p className="brand">[ REBUS PUZZLE GAME ]</p>
+        <div className="card form" role="alert">
+          <h2>The host left</h2>
+          <p className="form__lead">This room has closed. Join another game with its PIN.</p>
+          <Link className="btn btn--green btn--block" to="/">
+            Back to home
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
   const live = phase !== 'finished' && (
     <ConnectionBanner status={connection} syncError={state.syncError} onRetry={retry} />
   );
@@ -94,7 +117,14 @@ export default function RoomScreen() {
 
       {phase === 'lobby' && hostOnly && <HostLobby room={room} onStart={start} onLeave={onLeave} />}
       {phase === 'lobby' && !hostOnly && (
-        <Lobby room={room} meId={meId} online={state.online} onStart={start} onLeave={onLeave} />
+        <Lobby
+          room={room}
+          meId={meId}
+          online={state.online}
+          notice={state.hostNotice}
+          onStart={start}
+          onLeave={onLeave}
+        />
       )}
 
       {phase === 'round' && hostOnly && (
@@ -139,7 +169,7 @@ export default function RoomScreen() {
           winnerIds={state.winnerIds}
           roundsTotal={room.roundsTotal}
           difficulty={room.difficulty}
-          canHost={isAdmin}
+          canHost={canHost}
           guestFrom={user?.is_guest ? `/room/${code}` : null}
         />
       )}

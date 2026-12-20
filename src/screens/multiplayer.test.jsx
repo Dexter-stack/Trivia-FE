@@ -78,7 +78,7 @@ describe('home', () => {
     await user.click(screen.getByRole('button', { name: 'More rounds' }));
     await user.click(screen.getByRole('button', { name: 'More rounds' }));
     await user.click(screen.getByRole('button', { name: 'Create room' }));
-    expect(roomsApi.createRoom).toHaveBeenCalledWith(12, 'beginner');
+    expect(roomsApi.createRoom).toHaveBeenCalledWith(12, 'beginner', false); // admins run the game without playing
 
     expect(await screen.findByLabelText('Game PIN A B C 2 3 4')).toBeInTheDocument();
     expect(screen.getByText("You're hosting")).toBeInTheDocument();
@@ -98,7 +98,7 @@ describe('home', () => {
     await user.clear(input);
     await user.type(input, '20');
     await user.click(screen.getByRole('button', { name: 'Create room' }));
-    expect(roomsApi.createRoom).toHaveBeenCalledWith(20, 'mixed');
+    expect(roomsApi.createRoom).toHaveBeenCalledWith(20, 'mixed', false);
     expect(await screen.findByRole('alert')).toHaveTextContent(msg);
   });
 
@@ -123,15 +123,30 @@ describe('home', () => {
     expect(screen.getByRole('button', { name: 'More rounds' })).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: 'Create room' }));
-    expect(roomsApi.createRoom).toHaveBeenCalledWith(15, 'standard');
+    expect(roomsApi.createRoom).toHaveBeenCalledWith(15, 'standard', false);
     expect(await screen.findByText(/Standard · 15 rounds/)).toBeInTheDocument();
   });
 
-  it('players cannot create rooms', async () => {
+  it('members host too, and play in their own match by default', async () => {
+    const user = userEvent.setup();
     signIn();
+    const raw = serverRoom({ host_id: 1, players: [player(1, 'Ann')], join_url: 'https://trivia.test/room/ABC234' });
+    roomsApi.createRoom.mockResolvedValue(toRoom(raw));
+    mockRoom(raw);
     renderApp('/');
-    expect(await screen.findByText(/Ask your host for the room code/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Create room' })).not.toBeInTheDocument();
+
+    const play = await screen.findByRole('checkbox', { name: /I'll play too/ });
+    expect(play).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Create room' }));
+    expect(roomsApi.createRoom).toHaveBeenCalledWith(10, 'beginner', true);
+
+    // A playing host gets the player lobby, with Start and the share link
+    expect(await screen.findByText('Ann (you)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start Game' })).toBeEnabled();
+    expect(await screen.findByAltText('Scan to join room ABC234')).toBeInTheDocument();
+    expect(screen.getByText('trivia.test/room/ABC234')).toBeInTheDocument();
+    // The host never calls /join (the server answers 422 for the host)
+    expect(roomsApi.joinRoom).not.toHaveBeenCalled();
   });
 
   it('joins by code (cleaned to upper case) and shows join errors', async () => {
@@ -224,7 +239,7 @@ describe('room', () => {
     expect(screen.getByText('out of 3 players')).toBeInTheDocument();
     const podium = within(screen.getByRole('region', { name: 'Final results' }));
     expect(podium.getByText('180 pts')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Play Again' })).not.toBeInTheDocument(); // players can't create rooms
+    expect(screen.getByRole('button', { name: 'Play Again' })).toBeInTheDocument(); // any member can host
     expect(screen.getByRole('link', { name: 'Back to Home' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Leave' })).not.toBeInTheDocument();
   });
@@ -326,7 +341,10 @@ describe('room', () => {
   it('falls back to the joined room, with a retry, if the state request fails on load', async () => {
     signIn();
     mockRoom(serverRoom());
-    roomsApi.fetchRoomState.mockRejectedValueOnce(new ApiError('Server error (500).', 500));
+    // Members read /state first (are they hosting?), then join and read it again
+    roomsApi.fetchRoomState
+      .mockRejectedValueOnce(new ApiError('Server error (500).', 500))
+      .mockRejectedValueOnce(new ApiError('Server error (500).', 500));
     renderApp('/room/ABC234');
     expect(await screen.findByLabelText('2 of 20 players')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Could not refresh the room: Server error (500).');
@@ -348,7 +366,7 @@ describe('room', () => {
     act(() => echo.setConnection('connected'));
     expect(await screen.findByText('Category 2')).toBeInTheDocument();
     expect(screen.getByLabelText('Total score 60')).toBeInTheDocument();
-    expect(roomsApi.fetchRoomState).toHaveBeenCalledTimes(2); // initial load + reconnect
+    expect(roomsApi.fetchRoomState).toHaveBeenCalledTimes(3); // initial load (before and after join) + reconnect
     expect(roomsApi.fetchRoomState).toHaveBeenLastCalledWith('ABC234');
     expect(roomsApi.joinRoom).toHaveBeenCalledTimes(2); // reconnect re-joins (idempotent) to mark us connected
     expect(screen.queryByText('Connection lost. Reconnecting…')).not.toBeInTheDocument();
@@ -581,7 +599,7 @@ describe('admin host', () => {
     emit('RoundEnded', events.roundEnded(1, [player(1, 'Ann'), player(2, 'Bob')]));
     expect(await screen.findByText('Round 1 results')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'The answer' })).not.toBeInTheDocument();
-    expect(roomsApi.fetchRoomState).toHaveBeenCalledTimes(1);
+    expect(roomsApi.fetchRoomState).toHaveBeenCalledTimes(2); // load only: no answer request
   });
 
   it("an admin joining someone else's room plays in it", async () => {
@@ -705,3 +723,76 @@ describe('guest join (PIN + name, no account)', () => {
     expect(screen.queryByRole('region', { name: 'Save your score' })).not.toBeInTheDocument();
   });
 });
+
+describe('member hosting: hand-over and closing', () => {
+  it('when hosting passes to me, I get Start and a notice; /join is never called again', async () => {
+    const user = userEvent.setup();
+    signIn({ id: 1, name: 'Ann' });
+    mockRoom(serverRoom({ host_id: 2, players: [player(2, 'Bob'), player(1, 'Ann'), player(5, 'Gus', 0, { guest: true })] }));
+    renderApp('/room/ABC234');
+
+    expect(await screen.findByText('Only the host can start. Waiting for the host…')).toBeInTheDocument();
+    expect(screen.getByText('guest')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start Game' })).not.toBeInTheDocument();
+
+    emit('PlayerLeft', events.playerLeft(2, { host_id: 2 }));
+    emit('HostChanged', events.hostChanged(1, 'Ann', 2, 'left'));
+    expect(screen.getByRole('status')).toHaveTextContent("The host left: you're the host now.");
+    expect(screen.getByRole('button', { name: 'Start Game' })).toBeEnabled();
+    expect(await screen.findByAltText('Scan to join room ABC234')).toBeInTheDocument();
+
+    // A reconnect now reads /state only: the server answers 422 to a host's /join
+    roomsApi.fetchRoomState.mockResolvedValue(
+      snapshot(serverRoom({ host_id: 1, players: [player(1, 'Ann'), player(5, 'Gus', 0, { guest: true })] })),
+    );
+    const joins = roomsApi.joinRoom.mock.calls.length;
+    act(() => echo.setConnection('unavailable'));
+    act(() => echo.setConnection('connected'));
+    await waitFor(() => expect(roomsApi.fetchRoomState).toHaveBeenCalledTimes(3));
+    expect(roomsApi.joinRoom).toHaveBeenCalledTimes(joins);
+
+    roomsApi.startRoom.mockResolvedValue(toRoom(serverRoom({ host_id: 1, status: 'playing', current_round: serverRound(1) })));
+    await user.click(screen.getByRole('button', { name: 'Start Game' }));
+    expect(roomsApi.startRoom).toHaveBeenCalledWith('ABC234');
+  });
+
+  it("tells everyone else who's hosting now", async () => {
+    signIn({ id: 1, name: 'Ann' });
+    mockRoom(serverRoom({ host_id: 2, players: [player(2, 'Bob'), player(3, 'Cy'), player(1, 'Ann')] }));
+    renderApp('/room/ABC234');
+    await screen.findByText('Ann (you)');
+    emit('HostChanged', events.hostChanged(3, 'Cy', 2, 'disconnected'));
+    expect(screen.getByRole('status')).toHaveTextContent('The host dropped out: Cy is hosting now.');
+    expect(screen.queryByRole('button', { name: 'Start Game' })).not.toBeInTheDocument();
+  });
+
+  it('shows that the room closed when the host left and nobody could take over', async () => {
+    signIn({ id: 1, name: 'Ann' });
+    mockRoom(serverRoom({ host_id: 2, players: [player(1, 'Ann')] }));
+    renderApp('/room/ABC234');
+    await screen.findByText('Ann (you)');
+    localStorage.setItem('rebus.room', JSON.stringify({ code: 'ABC234', userId: 1 }));
+    emit('RoomClosed', events.roomClosed());
+    expect(screen.getByRole('heading', { name: 'The host left' })).toBeInTheDocument();
+    expect(screen.getByText(/This room has closed/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to home' })).toBeInTheDocument();
+    await waitFor(() => expect(localStorage.getItem('rebus.room')).toBeNull());
+  });
+
+  it('a host leaving the lobby confirms, then calls /leave to hand the room over', async () => {
+    const user = userEvent.setup();
+    signIn({ id: 1, name: 'Ann' });
+    mockRoom(serverRoom({ host_id: 1, players: [player(1, 'Ann'), player(2, 'Bob')] }));
+    roomsApi.leaveRoom.mockResolvedValue();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    renderApp('/room/ABC234');
+
+    await user.click(await screen.findByRole('button', { name: 'Leave room' }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Hosting passes to another signed-in player'));
+    expect(roomsApi.leaveRoom).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Leave room' }));
+    expect(roomsApi.leaveRoom).toHaveBeenCalledWith('ABC234');
+    expect(await screen.findByText('Hi, Ann')).toBeInTheDocument();
+  });
+});
+

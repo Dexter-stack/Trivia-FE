@@ -9,11 +9,14 @@ import { initialRoomState, roomReducer } from './roomReducer';
  * channel, and on every socket reconnect re-joins and rebuilds from GET /state
  * (events may have been missed while it was down).
  */
-export function useRoom(code, token, { isAdmin = false } = {}) {
+export function useRoom(code, token, { canHost = false, meId = null } = {}) {
   const [state, dispatch] = useReducer(roomReducer, initialRoomState);
   const [connection, setConnection] = useState('connecting');
-  // The admin host never calls /join (the server answers 422): it only reads /state.
+  // The host never calls /join (the server answers 422), whether or not it
+  // also plays: it only reads /state. Set from /state and from HostChanged.
   const hosting = useRef(false);
+  const me = useRef(meId);
+  me.current = meId;
 
   const resync = useCallback(async () => {
     // Players re-join first: it is idempotent and marks them connected on the
@@ -21,34 +24,32 @@ export function useRoom(code, token, { isAdmin = false } = {}) {
     if (!hosting.current) await joinRoom(code).catch(() => {});
     try {
       const snapshot = await fetchRoomState(code);
-      hosting.current = snapshot.viewer.isHost && !snapshot.viewer.isPlayer;
+      hosting.current = snapshot.viewer.isHost;
       dispatch({ type: 'STATE_LOADED', snapshot });
     } catch (err) {
       dispatch({ type: 'LOAD_ERROR', message: err.message });
     }
   }, [code]);
 
-  // Admins first try the snapshot alone: if they host this room, that's all
-  // they need. Otherwise (and for every player) join first (makes us a member,
+  // Account holders (anyone who can host) first try the snapshot alone: if
+  // they host this room, that's all they need. Otherwise (and for guests)
+  // join first (makes us a member,
   // marks us connected), then load the snapshot: join alone can't tell an
   // intermission or an early-ended round from a live one, or whether we
   // already solved the current round. The join result is only shown if the
   // snapshot fails, to avoid a flash of the wrong screen.
   const join = useCallback(async () => {
-    if (isAdmin) {
+    if (canHost) {
       try {
         const snapshot = await fetchRoomState(code);
-        if (snapshot.viewer.isHost && !snapshot.viewer.isPlayer) {
+        if (snapshot.viewer.isHost) {
           hosting.current = true;
           dispatch({ type: 'STATE_LOADED', snapshot });
           return;
         }
-      } catch (err) {
-        // 403: not in this room yet, so join it as a player below.
-        if (err.status !== 403) {
-          dispatch({ type: 'LOAD_ERROR', message: err.message });
-          return;
-        }
+      } catch {
+        // 403: not in this room yet. Any other failure: the join below (and its
+        // fallback to the joined room) still gets us in, as for any player.
       }
     }
     hosting.current = false;
@@ -65,7 +66,7 @@ export function useRoom(code, token, { isAdmin = false } = {}) {
       dispatch({ type: 'ROOM_LOADED', room, now: Date.now() });
       dispatch({ type: 'LOAD_ERROR', message: err.message });
     }
-  }, [code, isAdmin]);
+  }, [code, canHost]);
 
   useEffect(() => {
     join();
@@ -87,6 +88,7 @@ export function useRoom(code, token, { isAdmin = false } = {}) {
     // asks /state for the answer once the round is over.
     const onEvent = (action) => {
       dispatch(action);
+      if (action.type === 'HOST_CHANGED') hosting.current = action.hostId === me.current;
       if (action.type === 'ROUND_ENDED' && hosting.current) {
         fetchRoomState(code)
           .then((snapshot) => dispatch({ type: 'ANSWER_LOADED', answer: snapshot.answer }))

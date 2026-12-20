@@ -1,6 +1,7 @@
 // Multiplayer room state, driven by REST responses and broadcast events.
 //
-// phase: loading | error | lobby | round | between | finished
+// phase: loading | error | lobby | round | between | finished | closed
+//   closed  = the host left the lobby and nobody could take over
 //   round   = a puzzle is live
 //   between = match running, no live puzzle (scoreboard between rounds)
 
@@ -17,6 +18,7 @@ export const initialRoomState = {
   me: null, // { round, solved, points } from the state snapshot
   viewer: null, // { isHost, isPlayer } from the state snapshot
   answer: null, // { round, text, tileIds } of the ended round: admin host only
+  hostNotice: null, // { hostId, hostName, reason } after a hand-over
 };
 
 function mergePlayers(current, incoming) {
@@ -168,6 +170,17 @@ export function roomReducer(state, action) {
         },
       };
     }
+
+    case 'HOST_CHANGED':
+      if (!state.room) return state;
+      return {
+        ...withRoom(state, { hostId: action.hostId, hostName: action.hostName }),
+        hostNotice: { hostId: action.hostId, hostName: action.hostName, reason: action.reason },
+      };
+
+    case 'ROOM_CLOSED':
+      if (!state.room) return state;
+      return { ...withRoom(state, { status: 'finished' }), phase: 'closed', intermission: null };
 
     case 'MATCH_ENDED':
       if (!state.room) return state;
