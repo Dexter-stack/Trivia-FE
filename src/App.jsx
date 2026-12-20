@@ -1,19 +1,35 @@
-import { Navigate, Route, Routes, useParams } from 'react-router';
+import { lazy, Suspense } from 'react';
+import { Navigate, Route, Routes, useParams, useSearchParams } from 'react-router';
 import { RequireAdmin, RequireAuth, useAuth } from './auth/AuthContext';
-import PuzzlesScreen from './admin/PuzzlesScreen';
-import PuzzleEditScreen from './admin/PuzzleEditScreen';
+import LandingPage from './landing/LandingPage';
 import JoinScreen from './screens/JoinScreen';
 import LoginScreen from './screens/LoginScreen';
 import SignupScreen from './screens/SignupScreen';
 import HomeScreen from './screens/HomeScreen';
-import RoomScreen from './screens/RoomScreen';
-import SoloGame from './screens/SoloGame';
-import LeaderboardScreen from './screens/LeaderboardScreen';
+
+// Loaded on demand, so the front page doesn't download the game, sockets or admin.
+const RoomScreen = lazy(() => import('./screens/RoomScreen'));
+const SoloGame = lazy(() => import('./screens/SoloGame'));
+const LeaderboardScreen = lazy(() => import('./screens/LeaderboardScreen'));
+const PuzzlesScreen = lazy(() => import('./admin/PuzzlesScreen'));
+const PuzzleEditScreen = lazy(() => import('./admin/PuzzleEditScreen'));
 
 /** Account holders get the home screen; guests join (another) game with a PIN. */
 function Home() {
   const { user } = useAuth();
   return user?.is_guest ? <JoinScreen /> : <HomeScreen />;
+}
+
+/** Signed out: the landing page, or straight to the join form when a room link brought a PIN. */
+function SignedOutFront() {
+  const [params] = useSearchParams();
+  return params.has('pin') ? <JoinScreen /> : <LandingPage />;
+}
+
+/** The join form, for visitors and guests ("Play now as guest"); account holders join from home. */
+function JoinRoute() {
+  const { user } = useAuth();
+  return user?.is_guest ? <JoinScreen /> : <Navigate to="/" replace />;
 }
 
 /** Signed out, a room link (e.g. the host's QR code) opens the join screen with the PIN filled in. */
@@ -28,6 +44,14 @@ function RoomRoute() {
 
 export default function App() {
   return (
+    <Suspense fallback={<p className="screen-message">Loading…</p>}>
+      <AppRoutes />
+    </Suspense>
+  );
+}
+
+function AppRoutes() {
+  return (
     <Routes>
       <Route path="/login" element={<LoginScreen />} />
       <Route path="/signup" element={<SignupScreen />} />
@@ -35,8 +59,16 @@ export default function App() {
       <Route
         path="/"
         element={
-          <RequireAuth fallback={<JoinScreen />}>
+          <RequireAuth fallback={<SignedOutFront />}>
             <Home />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/join"
+        element={
+          <RequireAuth fallback={<JoinScreen />}>
+            <JoinRoute />
           </RequireAuth>
         }
       />

@@ -3,7 +3,7 @@ import { Navigate, useLocation } from 'react-router';
 import * as authApi from '../api/auth';
 import { setUnauthorizedHandler } from '../api/client';
 import { getToken, setToken } from '../api/token';
-import { disconnectEcho } from '../realtime/echo';
+import { disconnectEcho } from '../realtime/connection';
 
 const AuthContext = createContext(null);
 

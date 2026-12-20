@@ -666,7 +666,7 @@ describe('guest join (PIN + name, no account)', () => {
       new ApiError('The given data was invalid.', 422, { name: ['That name is already taken in this room. Please pick another.'] }),
     );
     roomsApi.joinAsGuest.mockRejectedValueOnce(new ApiError('This room has already started.', 422));
-    renderApp('/');
+    renderApp('/join');
 
     await user.type(await screen.findByLabelText('Game PIN'), 'abc234');
     expect(screen.getByLabelText('Game PIN')).toHaveValue('ABC234');
@@ -682,7 +682,7 @@ describe('guest join (PIN + name, no account)', () => {
 
   it('asks for a PIN and a name before calling the server', async () => {
     const user = userEvent.setup();
-    renderApp('/');
+    renderApp('/join');
     await user.click(await screen.findByRole('button', { name: 'Join' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Enter the game PIN');
     await user.type(screen.getByLabelText('Game PIN'), 'ABC234');
@@ -719,7 +719,7 @@ describe('guest join (PIN + name, no account)', () => {
 
   it('checks the 2 to 16 character name rule before calling the server', async () => {
     const user = userEvent.setup();
-    renderApp('/');
+    renderApp('/join');
     await user.type(await screen.findByLabelText('Game PIN'), 'ABC234');
     await user.type(screen.getByLabelText('Your name'), 'S');
     await user.click(screen.getByRole('button', { name: 'Join' }));
