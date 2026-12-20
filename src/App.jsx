@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useParams } from 'react-router';
 import { RequireAuth, useAuth } from './auth/AuthContext';
 import JoinScreen from './screens/JoinScreen';
 import LoginScreen from './screens/LoginScreen';
+import SignupScreen from './screens/SignupScreen';
 import HomeScreen from './screens/HomeScreen';
 import RoomScreen from './screens/RoomScreen';
 import SoloGame from './screens/SoloGame';
@@ -27,6 +28,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginScreen />} />
+      <Route path="/signup" element={<SignupScreen />} />
       <Route path="/solo" element={<SoloGame />} />
       <Route
         path="/"

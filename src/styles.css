@@ -1710,3 +1710,36 @@ a {
   font-size: 0.82rem;
   font-weight: 700;
 }
+
+/* Guests: "Sign up to save your score" (results, account-only screens). */
+.account-prompt {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+.account-prompt h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.3rem;
+}
+.account-prompt__text {
+  margin: 0;
+  color: var(--ink-soft);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.google-btn {
+  display: grid;
+  justify-items: center;
+  min-height: 44px;
+}
+.google-btn__slot {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  justify-content: center;
+}
+.google-btn.is-busy {
+  opacity: 0.6;
+  pointer-events: none;
+}

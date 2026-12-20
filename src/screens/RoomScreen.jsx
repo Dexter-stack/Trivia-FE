@@ -140,6 +140,7 @@ export default function RoomScreen() {
           roundsTotal={room.roundsTotal}
           difficulty={room.difficulty}
           canHost={isAdmin}
+          guestFrom={user?.is_guest ? `/room/${code}` : null}
         />
       )}
     </main>

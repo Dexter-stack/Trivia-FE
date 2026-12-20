@@ -6,12 +6,14 @@ export class ApiError extends Error {
    * @param {string} message  human readable, safe to show in the UI
    * @param {number} status   HTTP status, or 0 for network/timeout/config problems
    * @param {object} [errors] Laravel validation errors (422), keyed by field
+   * @param {string} [code]   machine-readable reason, e.g. "account_required"
    */
-  constructor(message, status, errors = undefined) {
+  constructor(message, status, errors = undefined, code = undefined) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.errors = errors;
+    this.code = code;
   }
 }
 
@@ -31,6 +33,9 @@ let unauthorizedHandler = null;
 export function setUnauthorizedHandler(fn) {
   unauthorizedHandler = fn;
 }
+
+/** A 403 for a guest on an account-only feature (e.g. the leaderboard). */
+export const isAccountRequired = (err) => err?.code === 'account_required';
 
 export function apiBaseUrl() {
   return import.meta.env.VITE_API_URL || '';
@@ -93,7 +98,7 @@ export async function apiRequest(
     const message =
       data?.message || FALLBACK_MESSAGES[response.status] || `Server error (${response.status}).`;
     if (response.status === 401 && token) unauthorizedHandler?.();
-    throw new ApiError(message, response.status, data?.errors);
+    throw new ApiError(message, response.status, data?.errors, data?.code);
   }
 
   return data;

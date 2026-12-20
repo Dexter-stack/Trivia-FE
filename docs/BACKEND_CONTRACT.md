@@ -52,6 +52,14 @@ Failure:
 - 401 also works; the frontend shows "Wrong email or password."
 - Recommended: throttle this route, for example `throttle:5,1`.
 
+### Guest identity, sign-up and Google sign-in
+
+- **One saved token.** The browser keeps one token (`rebus.token`). For a guest (`user.is_guest: true`) that token is the guest identity.
+- **Guest joins.** It goes with every `POST /api/rooms/{code}/guest`. The server answers 200 with `token: null` (keep the saved one) and renames the guest. With no saved token it answers 201 with a new token. Nicknames are 2 to 16 characters, checked on the client before sending. Server errors on `errors.name` (taken, not allowed) show under the field.
+- **Signing up or in from a guest session.** `POST /api/register` `{ name, email, password, password_confirmation }`, `POST /api/login` and `POST /api/auth/google` `{ credential }` are sent with the guest token as Bearer when the session is a guest, and with no auth header otherwise. All three answer `{ data: { token, user, guest: null | { upgraded: true } | { merged: {...} } } }`. The frontend replaces the guest token with `data.token` and reconnects the socket.
+- **Google.** The button uses Google Identity Services and only appears when `VITE_GOOGLE_CLIENT_ID` is set. A 503 "Google sign-in is not configured." shows under the button.
+- **Account-only features.** A 403 with `code: "account_required"` (today: `GET /api/leaderboard`) shows the "Sign up" prompt instead of an error. Guests also see that prompt on the final results; after signing up they return to the same page.
+
 ### `POST /api/logout` (auth)
 
 Revokes the current token with `$request->user()->currentAccessToken()->delete()`. Return 204 or 200. The frontend drops its token whether or not this call succeeds.

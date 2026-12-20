@@ -609,7 +609,7 @@ describe('guest join (PIN + name, no account)', () => {
     await user.type(screen.getByLabelText('Your name'), '  Sam ');
     await user.click(screen.getByRole('button', { name: 'Join' }));
 
-    expect(roomsApi.joinAsGuest).toHaveBeenCalledWith('ABC234', 'Sam');
+    expect(roomsApi.joinAsGuest).toHaveBeenCalledWith('ABC234', 'Sam', null);
     expect(await screen.findByText('Sam (you)')).toBeInTheDocument();
     expect(localStorage.getItem('rebus.token')).toBe('guest-tok');
     expect(localStorage.getItem('rebus.guestName')).toBe('Sam');
@@ -653,5 +653,55 @@ describe('guest join (PIN + name, no account)', () => {
     expect(await screen.findByRole('heading', { name: 'Join a game' })).toBeInTheDocument();
     expect(screen.getByLabelText('Your name')).toHaveValue('Sam');
     expect(screen.queryByRole('region', { name: 'Create a room' })).not.toBeInTheDocument();
+  });
+
+  it('a returning guest keeps one identity: the saved token goes with the next join', async () => {
+    const user = userEvent.setup();
+    signIn(sam);
+    const raw = serverRoom({ code: 'XYZ789', players: [player(12, 'Sammy')] });
+    // Reusing a guest: the server answers token null, so the saved one is kept
+    roomsApi.joinAsGuest.mockResolvedValue({ token: 'tok', user: { ...sam, name: 'Sammy' }, room: toRoom(raw) });
+    mockRoom(raw, { meId: 12 });
+    renderApp('/');
+
+    await user.type(await screen.findByLabelText('Game PIN'), 'XYZ789');
+    await user.clear(screen.getByLabelText('Your name'));
+    await user.type(screen.getByLabelText('Your name'), 'Sammy');
+    await user.click(screen.getByRole('button', { name: 'Join' }));
+    expect(roomsApi.joinAsGuest).toHaveBeenCalledWith('XYZ789', 'Sammy', 'tok');
+    expect(await screen.findByText('Sammy (you)')).toBeInTheDocument();
+    expect(localStorage.getItem('rebus.token')).toBe('tok');
+  });
+
+  it('checks the 2 to 16 character name rule before calling the server', async () => {
+    const user = userEvent.setup();
+    renderApp('/');
+    await user.type(await screen.findByLabelText('Game PIN'), 'ABC234');
+    await user.type(screen.getByLabelText('Your name'), 'S');
+    await user.click(screen.getByRole('button', { name: 'Join' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Names must be 2 to 16 characters.');
+    expect(screen.getByLabelText('Your name')).toHaveAttribute('maxLength', '16');
+    expect(roomsApi.joinAsGuest).not.toHaveBeenCalled();
+  });
+
+  it('asks guests to sign up on the results screen, and only guests', async () => {
+    signIn(sam);
+    mockRoom(serverRoom({ status: 'finished', players: [player(12, 'Sam', 120), player(1, 'Ann', 60)] }), {
+      meId: 12,
+      winnerIds: [12],
+    });
+    renderApp('/room/ABC234');
+    const prompt = within(await screen.findByRole('region', { name: 'Save your score' }));
+    expect(prompt.getByRole('heading', { name: 'Sign up to save your score and streak' })).toBeInTheDocument();
+    expect(prompt.getByRole('link', { name: 'Sign up' })).toBeInTheDocument();
+    expect(prompt.getByRole('link', { name: 'Log in' })).toBeInTheDocument();
+  });
+
+  it('account holders see no sign-up prompt on results', async () => {
+    signIn({ id: 1, name: 'Ann' });
+    mockRoom(serverRoom({ status: 'finished', players: [player(1, 'Ann', 60)] }), { winnerIds: [1] });
+    renderApp('/room/ABC234');
+    expect(await screen.findByRole('heading', { name: 'Ann wins!' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Save your score' })).not.toBeInTheDocument();
   });
 });

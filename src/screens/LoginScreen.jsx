@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import HeroTiles from '../components/HeroTiles';
+import GoogleButton from '../components/GoogleButton';
+import { useGoogleSignIn } from '../auth/useGoogleSignIn';
 
 export default function LoginScreen() {
   const { login, status, user } = useAuth();
@@ -14,6 +16,7 @@ export default function LoginScreen() {
   const [fieldErrors, setFieldErrors] = useState({});
 
   const destination = location.state?.from || '/';
+  const google = useGoogleSignIn(() => navigate(destination, { replace: true }));
   // A guest (joined with a PIN, no account) may still log in, e.g. to host.
   if (status === 'authed' && !user?.is_guest) return <Navigate to={destination} replace />;
 
@@ -42,7 +45,9 @@ export default function LoginScreen() {
       <form className="card form" onSubmit={submit} noValidate>
         <h2>Log in</h2>
         <p className="note" style={{ margin: 0, color: 'var(--ink-soft)', textAlign: 'left' }}>
-          For hosts and players with an account.
+          {user?.is_guest
+            ? 'Your guest scores move to your account when you log in.'
+            : 'For hosts and players with an account.'}
         </p>
         <label className="field">
           <span>Email</span>
@@ -81,6 +86,18 @@ export default function LoginScreen() {
           {busy ? 'Logging in…' : 'Log in'}
         </button>
       </form>
+      <GoogleButton onCredential={google.onCredential} disabled={google.busy} />
+      {google.error && (
+        <p className="form-error form-error--dark" role="alert">
+          {google.error}
+        </p>
+      )}
+      <p className="note">
+        New here?{' '}
+        <Link className="link-btn" to="/signup" state={{ from: destination }}>
+          Sign up
+        </Link>
+      </p>
       <div className="divider">or</div>
       <Link className="btn btn--blue btn--block" to="/">
         Join a game with a PIN

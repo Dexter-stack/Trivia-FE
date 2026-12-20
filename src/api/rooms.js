@@ -40,19 +40,22 @@ export async function leaveRoom(code) {
 }
 
 /**
- * No-login join: POST /api/rooms/{code}/guest { name } (no auth header).
- * Returns a Sanctum token for a guest user who plays only this room.
- * 422s carry errors.name (blank, too long, taken) or a message (started, full).
+ * No-login join: POST /api/rooms/{code}/guest { name }.
+ * guestToken is the browser's guest identity, if it has one: sent as the Bearer
+ * token, the server reuses that guest (200, data.token null: keep it) and
+ * renames it. Without one it creates a guest (201) and returns its token.
+ * 422s carry errors.name (length, not allowed, taken) or a message (started, full).
  */
-export async function joinAsGuest(code, name) {
+export async function joinAsGuest(code, name, guestToken = null) {
   let body;
   try {
-    body = await apiRequest(roomPath(code, 'guest'), { method: 'POST', body: { name }, token: null });
+    body = await apiRequest(roomPath(code, 'guest'), { method: 'POST', body: { name }, token: guestToken });
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) throw new ApiError('No game found with that PIN.', 404);
     throw err;
   }
   const data = body?.data ?? body;
-  if (!data?.token) throw new ApiError('The server did not return a token.', 0);
-  return { token: data.token, user: data.user, room: toRoom(data.room, Date.now()) };
+  const token = data?.token ?? guestToken;
+  if (!token) throw new ApiError('The server did not return a token.', 0);
+  return { token, user: data.user, room: toRoom(data.room, Date.now()) };
 }

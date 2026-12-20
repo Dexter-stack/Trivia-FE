@@ -45,12 +45,21 @@ export function AuthProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const login = useCallback(async (email, password) => {
-    const { token, user } = await authApi.login(email, password);
+  // A guest's token is its identity: send it when signing in or up so the
+  // server moves the guest's scores to the account. The guest token stops
+  // working afterwards, so it is replaced by the account's.
+  const guestToken = state.user?.is_guest ? state.token : null;
+  const signIn = useCallback(async (call) => {
+    const { token, user, guest } = await call(guestToken);
     setToken(token);
-    disconnectEcho(); // a guest session's socket still carries the old token
+    disconnectEcho(); // the socket still carries the old (guest) token
     setState({ token, user, status: 'authed' });
-  }, []);
+    return { user, guest };
+  }, [guestToken]);
+
+  const login = useCallback((email, password) => signIn((g) => authApi.login(email, password, g)), [signIn]);
+  const register = useCallback((fields) => signIn((g) => authApi.register(fields, g)), [signIn]);
+  const googleSignIn = useCallback((credential) => signIn((g) => authApi.googleSignIn(credential, g)), [signIn]);
 
   // A guest who joined a room with its PIN and a display name (no account).
   const enterAsGuest = useCallback(({ token, user }) => {
@@ -68,7 +77,10 @@ export function AuthProvider({ children }) {
     signOutLocally();
   }, [signOutLocally]);
 
-  const value = useMemo(() => ({ ...state, login, enterAsGuest, logout, retry: verify }), [state, login, enterAsGuest, logout, verify]);
+  const value = useMemo(
+    () => ({ ...state, login, register, googleSignIn, enterAsGuest, logout, retry: verify }),
+    [state, login, register, googleSignIn, enterAsGuest, logout, verify],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

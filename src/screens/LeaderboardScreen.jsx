@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { fetchLeaderboard } from '../api/leaderboard';
+import { isAccountRequired } from '../api/client';
+import AccountPrompt from '../components/AccountPrompt';
 import Avatar from '../components/Avatar';
 import { fmt, ordinal } from '../ui/look';
 
@@ -47,7 +49,7 @@ export default function LeaderboardScreen() {
     try {
       setBoard(await fetchLeaderboard());
     } catch (err) {
-      setError(err.message);
+      setError(err);
     }
   }, []);
 
@@ -70,10 +72,16 @@ export default function LeaderboardScreen() {
       <h1 className="title">Leaderboard</h1>
       <p className="subtitle">All-time points from finished matches</p>
 
-      {error ? (
+      {isAccountRequired(error) ? (
+        <AccountPrompt
+          from="/leaderboard"
+          title="Sign up to get on the leaderboard"
+          text="The leaderboard ranks players with an account. Sign up and your guest scores come with you."
+        />
+      ) : error ? (
         <div className="card form" role="alert">
           <h2>Couldn&apos;t load the leaderboard</h2>
-          <p className="form__lead">{error}</p>
+          <p className="form__lead">{error.message}</p>
           <button type="button" className="btn btn--green btn--block" onClick={load}>
             Try again
           </button>

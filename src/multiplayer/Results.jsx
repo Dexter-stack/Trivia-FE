@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import Avatar from '../components/Avatar';
 import Confetti from '../components/Confetti';
+import AccountPrompt from '../components/AccountPrompt';
 import { createRoom } from '../api/rooms';
 import { standings } from './roomReducer';
 import { fmt, ordinal } from '../ui/look';
@@ -20,7 +21,7 @@ function PodiumSpot({ player, place }) {
   );
 }
 
-export default function Results({ players, meId, winnerIds, roundsTotal, difficulty = null, canHost = false }) {
+export default function Results({ players, meId, winnerIds, roundsTotal, difficulty = null, canHost = false, guestFrom = null }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -93,6 +94,9 @@ export default function Results({ players, meId, winnerIds, roundsTotal, difficu
           ))}
         </ol>
       )}
+
+      {/* Guests only: keep this match's score by signing up (guestFrom = where to come back to). */}
+      {guestFrom && <AccountPrompt from={guestFrom} />}
 
       <div className="grow" />
       {error && (
