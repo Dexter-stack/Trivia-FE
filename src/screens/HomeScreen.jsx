@@ -193,6 +193,11 @@ export default function HomeScreen() {
           Practise solo
         </Link>
       </div>
+      {isAdmin && (
+        <Link className="link-btn" to="/admin/puzzles" style={{ alignSelf: 'center', marginTop: 12 }}>
+          Manage puzzles
+        </Link>
+      )}
     </main>
   );
 }

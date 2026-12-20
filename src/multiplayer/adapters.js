@@ -80,16 +80,25 @@ export function toRoom(room, receivedAt = Date.now()) {
  */
 const PHASES = { lobby: 'lobby', round: 'round', intermission: 'between', finished: 'finished' };
 
+const cleanText = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+
 /**
- * The ended round's answer, sent in /state to the admin host only (null for
- * players and while a round is live): { text, tile_ids } in solution order.
+ * The ended round's answer, for everyone once the round is over (in
+ * RoundEnded, and in /state during the intermission; null while a round is
+ * live): { text, tile_ids in solution order, explanation, fun_fact | null }.
  */
 export function toAnswer(answer, roundNumber) {
-  if (!answer || roundNumber == null) return null;
+  if (!answer || roundNumber == null || Number.isNaN(roundNumber)) return null;
   const tileIds = Array.isArray(answer.tile_ids) ? answer.tile_ids.map(String) : [];
-  const text = typeof answer.text === 'string' && answer.text.trim() ? answer.text.trim() : null;
+  const text = cleanText(answer.text);
   if (!text && tileIds.length === 0) return null;
-  return { round: roundNumber, text, tileIds };
+  return {
+    round: roundNumber,
+    text,
+    tileIds,
+    explanation: cleanText(answer.explanation),
+    funFact: cleanText(answer.fun_fact),
+  };
 }
 
 export function toRoomState(body, receivedAt = Date.now()) {
@@ -146,7 +155,8 @@ const optionalTime = (iso) => (iso ? Date.parse(iso) : null);
  *   RoundStarted       { rounds_total, round: RoundResource }
  *   AnswerResult       { round, user_id, name, correct, points }   (correct answers only)
  *   ScoreboardUpdated  { scoreboard }
- *   RoundEnded         { round, is_last_round, next_round_at, results: [{ user_id, correct, points }], scoreboard }
+ *   RoundEnded         { round, is_last_round, next_round_at, results: [{ user_id, correct, points }], scoreboard,
+ *                        answer: { text, tile_ids, explanation, fun_fact } }
  *   MatchEnded         { scoreboard, winner_ids }
  *   HostChanged        { host_id, host_name, previous_host_id, reason: left|disconnected }   (lobby)
  *   RoomClosed         { reason: host_left }
@@ -187,6 +197,7 @@ export const EVENT_ADAPTERS = {
     isLastRound: Boolean(e.is_last_round),
     nextRoundAt: optionalTime(e.next_round_at),
     results: (e.results ?? []).map((r) => ({ userId: r.user_id, correct: Boolean(r.correct), points: Number(r.points) || 0 })),
+    answer: toAnswer(e.answer, roundNumber(e)),
   }),
   // Lobby only: the host left or dropped off, and hosting passed to a member.
   HostChanged: (e) => ({

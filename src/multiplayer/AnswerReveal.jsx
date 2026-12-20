@@ -5,9 +5,9 @@ import { withColors } from '../ui/look';
 const noop = () => {};
 
 /**
- * The admin host's "The answer was…" card after a round: the answer in words
- * and the puzzle's tiles in solution order. The server sends the answer only
- * to the host, once the round is over.
+ * "The answer was…" after a round, for everyone: the answer in words, the
+ * puzzle's tiles in solution order, why they read that way, and an optional
+ * fun fact. The server sends the answer only once the round is over.
  */
 export default function AnswerReveal({ answer, round }) {
   const tiles = useMemo(() => {
@@ -29,6 +29,12 @@ export default function AnswerReveal({ answer, round }) {
             <Tile key={tile.id} tile={tile} onClick={noop} disabled />
           ))}
         </div>
+      )}
+      {answer.explanation && <p className="answer-reveal__why">{answer.explanation}</p>}
+      {answer.funFact && (
+        <p className="answer-reveal__fact">
+          <b>Fun fact:</b> {answer.funFact}
+        </p>
       )}
     </section>
   );

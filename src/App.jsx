@@ -1,5 +1,7 @@
 import { Navigate, Route, Routes, useParams } from 'react-router';
-import { RequireAuth, useAuth } from './auth/AuthContext';
+import { RequireAdmin, RequireAuth, useAuth } from './auth/AuthContext';
+import PuzzlesScreen from './admin/PuzzlesScreen';
+import PuzzleEditScreen from './admin/PuzzleEditScreen';
 import JoinScreen from './screens/JoinScreen';
 import LoginScreen from './screens/LoginScreen';
 import SignupScreen from './screens/SignupScreen';
@@ -48,6 +50,30 @@ export default function App() {
           <RequireAuth>
             <LeaderboardScreen />
           </RequireAuth>
+        }
+      />
+      <Route
+        path="/admin/puzzles"
+        element={
+          <RequireAdmin>
+            <PuzzlesScreen />
+          </RequireAdmin>
+        }
+      />
+      <Route
+        path="/admin/puzzles/new"
+        element={
+          <RequireAdmin>
+            <PuzzleEditScreen />
+          </RequireAdmin>
+        }
+      />
+      <Route
+        path="/admin/puzzles/:id"
+        element={
+          <RequireAdmin>
+            <PuzzleEditScreen />
+          </RequireAdmin>
         }
       />
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -138,8 +138,16 @@ describe('adapters', () => {
 });
 
 describe('toAnswer', () => {
-  it('maps the host-only answer and tags it with the round', () => {
-    expect(toAnswer({ text: ' WEAR ', tile_ids: ['a', 'b'] }, 3)).toEqual({ round: 3, text: 'WEAR', tileIds: ['a', 'b'] });
+  it('maps the answer with its explanation and fun fact, tagged with the round', () => {
+    expect(toAnswer({ text: ' WEAR ', tile_ids: ['a', 'b'], explanation: 'BEAR, B=W.', fun_fact: null }, 3)).toEqual({
+      round: 3,
+      text: 'WEAR',
+      tileIds: ['a', 'b'],
+      explanation: 'BEAR, B=W.',
+      funFact: null,
+    });
+    expect(EVENT_ADAPTERS.RoundEnded(events.roundEnded(2, [], { answer: { text: 'CAB', tile_ids: ['x'], fun_fact: 'Cabriolet.' } })).answer)
+      .toMatchObject({ round: 2, text: 'CAB', funFact: 'Cabriolet.' });
     expect(toAnswer(null, 3)).toBeNull();
     expect(toAnswer({ text: '', tile_ids: [] }, 3)).toBeNull();
     expect(toAnswer({ text: 'WEAR' }, null)).toBeNull();

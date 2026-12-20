@@ -46,12 +46,13 @@ export const events = {
   roundStarted: (n, opts) => ({ rounds_total: 10, round: serverRound(n, opts) }),
   answerResult: (user_id, round, points = 80) => ({ round, user_id, name: 'x', correct: true, points }),
   scoreboardUpdated: (scoreboard) => ({ scoreboard }),
-  roundEnded: (round, scoreboard, { results = [], isLast = false, inSeconds = 5 } = {}) => ({
+  roundEnded: (round, scoreboard, { results = [], isLast = false, inSeconds = 5, answer } = {}) => ({
     round,
     is_last_round: isLast,
     next_round_at: new Date(Date.now() + inSeconds * 1000).toISOString(),
     results,
     scoreboard,
+    ...(answer !== undefined && { answer }),
   }),
   matchEnded: (scoreboard, winner_ids) => ({ scoreboard, winner_ids }),
   hostChanged: (host_id, host_name, previous_host_id = HOST_ID, reason = 'left') => ({ host_id, host_name, previous_host_id, reason }),

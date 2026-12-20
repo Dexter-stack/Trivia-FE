@@ -591,15 +591,41 @@ describe('admin host', () => {
     expect(screen.queryByRole('region', { name: 'The answer' })).not.toBeInTheDocument();
   });
 
-  it('players never see an answer panel and make no extra request', async () => {
+  it('players see the answer, explanation and fun fact straight from RoundEnded', async () => {
     signIn({ id: 1, name: 'Ann' });
     mockRoom(serverRoom({ status: 'playing', current_round: serverRound(1) }));
     renderApp('/room/ABC234');
     expect(await screen.findByRole('button', { name: 'Check Answer' })).toBeInTheDocument();
-    emit('RoundEnded', events.roundEnded(1, [player(1, 'Ann'), player(2, 'Bob')]));
-    expect(await screen.findByText('Round 1 results')).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'The answer' })).not.toBeInTheDocument();
-    expect(roomsApi.fetchRoomState).toHaveBeenCalledTimes(2); // load only: no answer request
+    emit(
+      'RoundEnded',
+      events.roundEnded(1, [player(1, 'Ann'), player(2, 'Bob')], {
+        answer: {
+          text: 'WEAR',
+          tile_ids: ['a1', 'b1'],
+          explanation: '🐻 is a BEAR. Swap the B for a W: BEAR becomes WEAR.',
+          fun_fact: null,
+        },
+      }),
+    );
+    const card = within(await screen.findByRole('region', { name: 'The answer' }));
+    expect(card.getByText('WEAR')).toBeInTheDocument();
+    expect(card.getByText('🐻 is a BEAR. Swap the B for a W: BEAR becomes WEAR.')).toBeInTheDocument();
+    expect(card.queryByText(/Fun fact/)).not.toBeInTheDocument();
+    expect(within(card.getByLabelText('Answer tiles in order')).getAllByRole('button')).toHaveLength(2);
+    expect(roomsApi.fetchRoomState).toHaveBeenCalledTimes(2); // load only: the event carries the answer
+  });
+
+  it('shows a fun fact when there is one, and the answer again after a reload', async () => {
+    signIn({ id: 1, name: 'Ann' });
+    const raw = serverRoom({ status: 'playing', current_round: serverRound(1) });
+    mockRoom(raw, {
+      phase: 'intermission',
+      answer: { text: 'WEAR', tile_ids: ['a1', 'b1'], explanation: 'BEAR with B=W.', fun_fact: 'Bears can run at 50 km/h.' },
+    });
+    renderApp('/room/ABC234');
+    const card = within(await screen.findByRole('region', { name: 'The answer' }));
+    expect(card.getByText('BEAR with B=W.')).toBeInTheDocument();
+    expect(card.getByText('Bears can run at 50 km/h.')).toBeInTheDocument();
   });
 
   it("an admin joining someone else's room plays in it", async () => {
