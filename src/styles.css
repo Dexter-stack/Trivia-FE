@@ -2169,3 +2169,145 @@ a {
   flex-direction: column;
   gap: 14px;
 }
+
+/* ---------- Header bar: how to play, mute, sound settings ---------- */
+.topbar {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 8px 16px 0;
+  display: flex;
+  justify-content: flex-end;
+}
+.topbar--wide {
+  max-width: 760px;
+}
+.topbar + .app,
+.topbar ~ .app {
+  min-height: calc(100vh - 44px);
+}
+.topbar__controls {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.topbar__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--panel);
+  color: #fff;
+  font-family: var(--display);
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--bg-deep);
+}
+.topbar__btn.is-off {
+  background: var(--bg-deep);
+}
+.topbar__btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--bg-deep);
+}
+.topbar__btn:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+.sound-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  gap: 12px;
+  width: 240px;
+  box-shadow: 0 14px 32px rgba(20, 10, 70, 0.4);
+}
+.sound-panel__title {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.2rem;
+}
+.sound-panel__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 900;
+}
+.sound-panel__check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--green-lip);
+}
+.sound-panel__slider {
+  display: grid;
+  gap: 4px;
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+.sound-panel__slider span {
+  display: flex;
+  justify-content: space-between;
+}
+.sound-panel__slider input {
+  width: 100%;
+  accent-color: var(--blue);
+}
+.sound-panel input:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* ---------- How to play, in the lobby and the dialog ---------- */
+.lobby-howto {
+  display: grid;
+  gap: 8px;
+}
+.lobby-howto__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.lobby-howto__head h2 {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.2rem;
+}
+.lobby-howto__open {
+  justify-self: center;
+  align-self: center;
+}
+.htp-dialog {
+  display: grid;
+  gap: 12px;
+}
+.htp-dialog h2 {
+  margin-bottom: 0;
+}
+.htp-dialog .htp {
+  padding: 0;
+}
+.htp-dialog__actions {
+  display: grid;
+  gap: 10px;
+}
+.htp-dialog__hide {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+}
+.htp-dialog__hide input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--green-lip);
+}
+.stage__foot-links {
+  display: flex;
+  gap: 4px;
+}

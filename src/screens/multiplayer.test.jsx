@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
+import { sound } from '../sound/sound';
 import { setToken } from '../api/token';
 import { ApiError } from '../api/client';
 import { toRoom, toRoomState } from '../multiplayer/adapters';
@@ -896,5 +897,108 @@ describe('XP', () => {
     renderApp('/room/ABC234');
     expect(await screen.findByRole('status', { name: 'Round over' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: /XP/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('How to play', () => {
+  const sam = { id: 12, name: 'Sam', is_admin: false, is_guest: true };
+  const lobby = () => serverRoom({ players: [player(1, 'Ann'), player(12, 'Sam', 0, { guest: true })] });
+
+  async function joinAsSam(user) {
+    roomsApi.joinAsGuest.mockResolvedValue({ token: 'guest-tok', user: sam, room: toRoom(lobby()) });
+    mockRoom(lobby(), { meId: 12 });
+    renderApp('/join');
+    await user.type(await screen.findByLabelText('Game PIN'), 'ABC234');
+    await user.type(screen.getByLabelText('Your name'), 'Sam');
+    await user.click(screen.getByRole('button', { name: 'Join' }));
+    await screen.findByText('Sam (you)');
+  }
+
+  it('is offered right after joining, can be turned off, and plays in the lobby with Skip', async () => {
+    const user = userEvent.setup();
+    await joinAsSam(user);
+
+    const dialog = within(await screen.findByRole('dialog', { name: 'How to play' }));
+    await user.click(dialog.getByLabelText("Don't show again"));
+    await user.click(dialog.getByRole('button', { name: 'Got it' }));
+    expect(screen.queryByRole('dialog', { name: 'How to play' })).not.toBeInTheDocument();
+    expect(localStorage.getItem('rebus.howto.hide')).toBe('1');
+
+    // The lobby's own walkthrough, alongside Start/waiting (never instead of it).
+    expect(screen.getByRole('heading', { name: 'While you wait' })).toBeInTheDocument();
+    expect(screen.getByText('Only the host can start. Waiting for the host…')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.queryByRole('heading', { name: 'While you wait' })).not.toBeInTheDocument();
+    // Folded into a button in the lobby (the header has its own).
+    await user.click(within(screen.getByRole('main')).getByRole('button', { name: 'How to play' }));
+    expect(screen.getByRole('heading', { name: 'While you wait' })).toBeInTheDocument();
+  });
+
+  it('stays away after "Don\'t show again": no prompt, and the lobby panel starts folded', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('rebus.howto.hide', '1');
+    await joinAsSam(user);
+    expect(screen.queryByRole('dialog', { name: 'How to play' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'While you wait' })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getByRole('button', { name: 'How to play' })).toBeInTheDocument();
+    expect(within(screen.getByRole('banner')).getByRole('button', { name: 'How to play' })).toBeInTheDocument();
+  });
+
+  it('closes the moment the host starts the game', async () => {
+    const user = userEvent.setup();
+    await joinAsSam(user);
+    expect(await screen.findByRole('dialog', { name: 'How to play' })).toBeInTheDocument();
+
+    emit('MatchStarted', events.matchStarted([player(1, 'Ann'), player(12, 'Sam')]));
+    emit('RoundStarted', events.roundStarted(1));
+    expect(await screen.findByRole('button', { name: 'Check Answer' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'How to play' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'While you wait' })).not.toBeInTheDocument();
+  });
+
+  it('is not offered on a reload of the room (only after joining)', async () => {
+    signIn(sam);
+    mockRoom(lobby(), { meId: 12 });
+    renderApp('/room/ABC234');
+    expect(await screen.findByText('Sam (you)')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'How to play' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'While you wait' })).toBeInTheDocument();
+  });
+});
+
+describe('room sounds', () => {
+  it('pops for joins, plays the round jingle and music, the reveal, a streak and the fanfare', async () => {
+    const play = vi.spyOn(sound, 'play');
+    const music = vi.spyOn(sound, 'setMusic');
+    signIn({ id: 1, name: 'Ann' });
+    mockRoom(serverRoom({ players: [player(1, 'Ann')] }));
+    renderApp('/room/ABC234');
+    expect(await screen.findByText('Ann (you)')).toBeInTheDocument();
+    expect(music).toHaveBeenLastCalledWith('lobby');
+
+    emit('PlayerJoined', events.playerJoined(player(2, 'Bob')));
+    expect(play).toHaveBeenCalledWith('join');
+
+    // Three rounds solved in a row: the third is a streak milestone.
+    for (const n of [1, 2, 3]) {
+      if (n === 1) emit('MatchStarted', events.matchStarted([player(1, 'Ann'), player(2, 'Bob')]));
+      emit('RoundStarted', events.roundStarted(n));
+      expect(await screen.findByRole('button', { name: 'Check Answer' })).toBeInTheDocument();
+      expect(music).toHaveBeenLastCalledWith('round');
+      emit('RoundEnded', events.roundEnded(n, [player(1, 'Ann', 60 * n), player(2, 'Bob')], { results: [{ user_id: 1, correct: true, points: 60 }] }));
+      await screen.findByRole('heading', { name: `Round ${n} results` });
+      await waitFor(() => expect(play).toHaveBeenCalledTimes(1 + n * 2 + (n === 3 ? 1 : 0)), { timeout: 2000 });
+    }
+    const names = play.mock.calls.map(([name]) => name);
+    expect(names.filter((n) => n === 'roundStart')).toHaveLength(3);
+    expect(names.filter((n) => n === 'reveal')).toHaveLength(3);
+    expect(names.filter((n) => n === 'streak')).toHaveLength(1);
+    expect(music).toHaveBeenLastCalledWith('lobby');
+
+    emit('MatchEnded', events.matchEnded([player(1, 'Ann', 180), player(2, 'Bob')], [1]));
+    await waitFor(() => expect(play).toHaveBeenLastCalledWith('fanfare'), { timeout: 2500 });
+    expect(music).toHaveBeenLastCalledWith(null);
+    play.mockRestore();
+    music.mockRestore();
   });
 });

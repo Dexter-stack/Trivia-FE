@@ -3,6 +3,7 @@ import Avatar from '../components/Avatar';
 import QrCode from '../components/QrCode';
 import { inviteUrl } from './share';
 import { POINTS_PER_ROUND } from '../game/scoring';
+import LobbyHowTo from '../howto/LobbyHowTo';
 
 
 function HostNotice({ notice, meId }) {
@@ -95,6 +96,9 @@ export default function Lobby({ room, meId, online, notice = null, onStart, onLe
           })}
         </ul>
       </section>
+
+      {/* Below the players; Start stays in the sticky action bar, so this never covers it. */}
+      <LobbyHowTo />
 
       <div className="grow" />
 

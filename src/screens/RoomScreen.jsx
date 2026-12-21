@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { useRoom } from '../multiplayer/useRoom';
 import ConnectionBanner from '../multiplayer/ConnectionBanner';
@@ -11,6 +11,8 @@ import RoundResults from '../multiplayer/RoundResults';
 import Results from '../multiplayer/Results';
 import { forgetRoom, rememberRoom } from '../multiplayer/lastRoom';
 import { profileFromEntry } from '../xp/xp';
+import { useRoomSounds } from '../sound/useRoomSounds';
+import { howTo } from '../howto/howtoStore';
 
 export default function RoomScreen() {
   const code = useParams().code.toUpperCase();
@@ -33,6 +35,25 @@ export default function RoomScreen() {
     if (phase === 'finished' || phase === 'error' || phase === 'closed') forgetRoom(code);
     else if (phase !== 'loading' && meId != null) rememberRoom(code, meId);
   }, [phase, code, meId]);
+
+  useRoomSounds(state, meId);
+
+  // Just joined (from the PIN or code form): offer "How to play" once, unless the
+  // player chose "Don't show again". The flag is cleared so a reload doesn't repeat it.
+  const location = useLocation();
+  const justJoined = Boolean(location.state?.joined);
+  useEffect(() => {
+    if (!justJoined || phase !== 'lobby') return;
+    if (!howTo.isHidden()) howTo.open({ offerHide: true });
+    navigate(location.pathname, { replace: true, state: null });
+  }, [justJoined, phase, navigate, location.pathname]);
+
+  // The game starting closes the walkthrough at once.
+  const wasLobby = useRef(false);
+  useEffect(() => {
+    if (wasLobby.current && phase !== 'lobby') howTo.close();
+    wasLobby.current = phase === 'lobby';
+  }, [phase]);
 
   // This player's XP for the ended round or game (watching hosts have none).
   const myXp = state.xp?.entries.find((e) => String(e.userId) === String(meId)) ?? null;

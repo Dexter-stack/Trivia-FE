@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { prefersReducedMotion, useCountUp } from '../ui/motion';
 import { fmt } from '../ui/look';
 import { GUEST_XP_PROMPT, levelProgress } from './xp';
+import { useSoundCue } from '../sound/useSound';
 
 const PARTS = [
   ['correct', 'Correct answer'],
@@ -72,6 +73,8 @@ export default function XpCard({ entry, scope = 'round', from = null }) {
 }
 
 function EarnedXp({ entry, scope }) {
+  // With the "Level up!" badge, which pops in at 0.9 s.
+  useSoundCue('levelUp', entry.levelUp, 900);
   const earned = useCountUp(0, entry.earned, { duration: 900 });
   const parts = entry.breakdown ? PARTS.filter(([key]) => entry.breakdown[key] > 0) : [];
   // The bar starts where it stood before this XP, or empty after a level-up.

@@ -11,6 +11,7 @@ import Countdown, { TimeBar } from './Countdown';
 import { useGame } from '../game/useGame';
 import { createServerCheck } from '../game/serverCheck';
 import { withColors } from '../ui/look';
+import { useAnswerSounds } from '../sound/useSound';
 
 /**
  * One synced race round. Mount with key={round.number} so each round starts
@@ -34,6 +35,7 @@ export default function RaceRound({ round, roomCode, roundsTotal, solvedCount, s
   const [guideOpen, setGuideOpen] = useState(false);
   const closeGuide = useCallback(() => setGuideOpen(false), []);
   const markTimeUp = useCallback(() => setTimeUp(true), []);
+  useAnswerSounds(state.status);
 
   const tiles = useMemo(() => withColors(round.tiles), [round.tiles]);
   const tileById = (id) => tiles.find((t) => t.id === id);
@@ -54,7 +56,13 @@ export default function RaceRound({ round, roomCode, roundsTotal, solvedCount, s
             </span>
           </>
         }
-        center={<Countdown round={round} onTimeUp={timeUp ? undefined : markTimeUp} />}
+        center={
+          <Countdown
+            round={round}
+            onTimeUp={timeUp ? undefined : markTimeUp}
+            timeUpSound={!solvedEarlier && state.status !== 'correct'}
+          />
+        }
       />
       <TimeBar round={round} />
       <RoundMeta round={round} />

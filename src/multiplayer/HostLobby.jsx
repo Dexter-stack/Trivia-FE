@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { howTo } from '../howto/howtoStore';
 import QrCode from '../components/QrCode';
 import { DIFFICULTY_LABELS } from './difficulty';
 import { inviteHost, inviteUrl as shareUrl } from './share';
@@ -93,9 +94,14 @@ export default function HostLobby({ room, onStart, onLeave }) {
       </section>
 
       <footer className="stage__foot">
-        <button type="button" className="link-btn" onClick={onLeave}>
-          Back to home
-        </button>
+        <span className="stage__foot-links">
+          <button type="button" className="link-btn" onClick={onLeave}>
+            Back to home
+          </button>
+          <button type="button" className="link-btn" onClick={() => howTo.open()}>
+            How to play
+          </button>
+        </span>
         <span className="stage__meta">
           {room.difficulty && `${DIFFICULTY_LABELS[room.difficulty] ?? room.difficulty} · `}
           {room.roundsTotal} {room.roundsTotal === 1 ? 'round' : 'rounds'} · {room.roundSeconds} sec each

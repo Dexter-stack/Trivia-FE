@@ -56,7 +56,8 @@ export default function JoinScreen() {
       const { token, user: guest, room } = await joinAsGuest(pin, trimmed, guestToken);
       saveName(trimmed);
       enterAsGuest({ token, user: guest });
-      navigate(`/room/${room.code ?? pin}`);
+      // joined: the room offers the "How to play" walkthrough once.
+      navigate(`/room/${room.code ?? pin}`, { state: { joined: true } });
     } catch (err) {
       // e.g. 422 errors.name "That name is already taken in this room. Please pick another."
       const forName = err.errors?.name?.[0];

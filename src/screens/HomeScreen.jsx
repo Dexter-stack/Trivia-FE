@@ -41,7 +41,8 @@ export default function HomeScreen() {
     setCreateError(null);
     try {
       const room = await action();
-      navigate(`/room/${room.code}`);
+      // A joining player is offered the "How to play" walkthrough in the room.
+      navigate(`/room/${room.code}`, kind === 'join' ? { state: { joined: true } } : undefined);
     } catch (err) {
       // e.g. 422 "There are only 15 puzzles, so a match can have at most 15 rounds."
       showError(err.errors?.rounds?.[0] ?? err.errors?.difficulty?.[0] ?? err.message);
