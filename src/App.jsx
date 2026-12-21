@@ -2,6 +2,8 @@ import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useParams, useSearchParams } from 'react-router';
 import { RequireAdmin, RequireAuth, useAuth } from './auth/AuthContext';
 import LandingPage from './landing/LandingPage';
+import TopBar from './components/TopBar';
+import HowToPlayDialog from './howto/HowToPlayDialog';
 import JoinScreen from './screens/JoinScreen';
 import LoginScreen from './screens/LoginScreen';
 import SignupScreen from './screens/SignupScreen';
@@ -44,9 +46,13 @@ function RoomRoute() {
 
 export default function App() {
   return (
-    <Suspense fallback={<p className="screen-message">Loading…</p>}>
-      <AppRoutes />
-    </Suspense>
+    <>
+      <TopBar />
+      <Suspense fallback={<p className="screen-message">Loading…</p>}>
+        <AppRoutes />
+      </Suspense>
+      <HowToPlayDialog />
+    </>
   );
 }
 

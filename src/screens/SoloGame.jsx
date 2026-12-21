@@ -11,6 +11,7 @@ import GuideModal from '../components/GuideModal';
 import ResultBanner from '../components/ResultBanner';
 import GameOver from '../components/GameOver';
 import { useGame } from '../game/useGame';
+import { useAnswerSounds, useMusic, useSoundCue } from '../sound/useSound';
 import { getRounds } from '../game/rounds';
 import { checkAnswer } from '../game/checkAnswer';
 import { POINTS_PER_ROUND } from '../game/scoring';
@@ -30,6 +31,9 @@ export default function SoloGame({ rounds = defaultRounds, check = checkAnswer }
   const answerTiles = state.answer.map(tileById);
   const locked = ['checking', 'correct'].includes(state.status);
   const finished = state.status === 'finished';
+  useAnswerSounds(state.status);
+  useMusic(finished ? null : 'round');
+  useSoundCue('fanfare', finished, 300);
 
   return (
     <main className={`app${finished ? '' : ' app--game'}`}>

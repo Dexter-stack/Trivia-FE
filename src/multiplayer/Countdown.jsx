@@ -1,14 +1,30 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useCountdown } from './useCountdown';
+import { sound } from '../sound/sound';
+import { useCountdownTicks } from '../sound/useSound';
 
-/** Yellow seconds badge in the HUD, following the server deadline. */
-export default function Countdown({ round, onTimeUp }) {
+/**
+ * Yellow seconds badge in the HUD, following the server deadline. It ticks
+ * through the last 5 seconds and sounds "time up" at 0 (unless `timeUpSound`
+ * is false, e.g. for a player who already solved the round).
+ */
+export default function Countdown({ round, onTimeUp, timeUpSound = true }) {
   const left = useCountdown(round.endsAt, round.clockOffset);
   const seconds = Math.ceil(left / 1000);
+  const wasRunning = useRef(left > 0);
+
+  useCountdownTicks(seconds);
 
   useEffect(() => {
-    if (left === 0) onTimeUp?.();
-  }, [left, onTimeUp]);
+    if (left === 0) {
+      // Only when it ran out on screen, not when a reload lands on a finished clock.
+      if (wasRunning.current && timeUpSound) sound.play('timeUp');
+      wasRunning.current = false;
+      onTimeUp?.();
+    } else {
+      wasRunning.current = true;
+    }
+  }, [left, onTimeUp, timeUpSound]);
 
   return (
     <span className={`timer${seconds <= 5 ? ' timer--low' : ''}`} role="timer" aria-label={`${seconds} seconds left`}>

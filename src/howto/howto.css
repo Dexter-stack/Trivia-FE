@@ -1,0 +1,344 @@
+/* "How to play" walkthrough. Uses the game's tiles and colours. Nothing that
+   shows an emoji is scaled in an animation (Chrome redraws the glyph every
+   frame); tiles slide instead. The resting style of every element is its
+   finished look, so reduced motion (no animation) still reads correctly. */
+
+.htp {
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--lav);
+  color: var(--ink);
+}
+
+.htp-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.htp-dots li {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--lav-2);
+  color: var(--ink-soft);
+  font-family: var(--display);
+  font-size: 0.85rem;
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease;
+}
+.htp-dots li.is-done {
+  background: var(--green);
+  color: var(--ink);
+}
+.htp-dots li.is-on {
+  background: var(--yellow);
+  color: var(--ink);
+  box-shadow: 0 3px 0 var(--yellow-lip);
+}
+
+.htp-stage {
+  position: relative;
+  height: 196px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: #fff;
+}
+.htp-mode {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.htp-scene {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 100%;
+  padding: 30px 10px 10px;
+}
+.htp-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.htp-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--pink);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.htp-cat {
+  color: var(--ink-soft);
+  font-weight: 900;
+  font-size: 0.85rem;
+}
+.htp-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  min-height: 54px;
+}
+.htp-tile {
+  min-width: 42px;
+  min-height: 48px;
+  padding: 4px 8px 2px;
+  cursor: default;
+}
+.htp-tile.tile--object .tile__face {
+  font-size: 1.6rem;
+}
+.htp-tile.tile--word .tile__face {
+  font-size: 0.95rem;
+}
+.htp-row--bank .is-used {
+  opacity: 0.25;
+  transition: opacity 0.25s ease;
+}
+.htp-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  align-self: stretch;
+  min-height: 60px;
+  padding: 5px;
+  border: 2px dashed var(--lav-2);
+  border-radius: var(--radius-sm);
+  transition:
+    border-color 0.3s ease,
+    background-color 0.3s ease;
+}
+.htp-bar.is-solved {
+  border: 2px solid var(--green);
+  background: #e7f8eb;
+}
+.htp-caret {
+  width: 3px;
+  height: 30px;
+  border-radius: 2px;
+  background: var(--blue);
+}
+.htp-answer {
+  min-height: 1.4em;
+  font-family: var(--display);
+  font-size: 1.15rem;
+  color: var(--green-lip);
+}
+
+.htp-scene--points {
+  gap: 8px;
+}
+.htp-gain {
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-family: var(--display);
+  font-size: 1.1rem;
+}
+.htp-gain--points {
+  background: var(--green);
+}
+.htp-gain--speed {
+  background: var(--blue);
+  color: #fff;
+}
+.htp-gain--streak {
+  background: var(--orange);
+}
+
+.htp-board {
+  position: relative;
+  width: min(100%, 260px);
+  height: 96px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.htp-board__row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: var(--lav);
+  font-weight: 900;
+  font-size: 0.9rem;
+  transition: transform 0.8s var(--spring);
+}
+.htp-board__row.is-me {
+  background: var(--yellow);
+}
+.htp-board__rank {
+  width: 14px;
+  color: var(--ink-soft);
+}
+.htp-board__name {
+  flex: 1;
+}
+
+.htp-caption {
+  min-height: 3.6em;
+  text-align: center;
+}
+.htp-caption__title {
+  font-family: var(--display);
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+.htp-caption__num {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  margin-right: 2px;
+  border-radius: 50%;
+  background: var(--yellow);
+  font-size: 0.85em;
+  vertical-align: 0.05em;
+}
+.htp-caption__detail {
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+.htp-pause {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--lav-2);
+  color: var(--ink);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.htp-pause:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* Reduced motion: the four steps as static cards. */
+.htp-cards {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.htp-card {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background: #fff;
+}
+.htp-card .htp-caption__title {
+  font-size: 1.05rem;
+}
+.htp-card__scene {
+  display: grid;
+  gap: 6px;
+}
+.htp-card__scene .htp-scene {
+  height: auto;
+  padding: 6px 0;
+}
+.htp-modes {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+@media (min-width: 640px) {
+  .htp-cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Motion */
+.htp-drop {
+  animation: htp-drop 0.6s var(--spring) calc(var(--i, 0) * 120ms) both;
+}
+.htp-hop {
+  animation: htp-hop 0.45s var(--spring) both;
+}
+.htp-caret {
+  animation: htp-blink 0.8s steps(1) infinite;
+}
+.htp-answer.is-shown,
+.htp-gain {
+  animation: htp-rise 0.5s var(--spring) both;
+}
+.htp-scene {
+  animation: htp-fade 0.3s ease-out both;
+}
+
+@keyframes htp-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-40px);
+  }
+}
+@keyframes htp-hop {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+@keyframes htp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes htp-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes htp-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .htp *,
+  .htp *::before,
+  .htp *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

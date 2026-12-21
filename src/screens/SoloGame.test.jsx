@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router';
 import SoloGame from './SoloGame';
 import { createServerCheck } from '../game/serverCheck';
 import { jsonResponse } from '../test/fakeFetch';
+import { sound } from '../sound/sound';
 
 const bank = () => within(screen.getByRole('region', { name: 'Tile bank' }));
 const answer = () => within(screen.getByRole('region', { name: 'Your answer' }));
@@ -119,5 +120,29 @@ describe('SoloGame', () => {
     await user.click(screen.getByRole('button', { name: 'Check Answer' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('This round is closed.');
     expect(screen.getByRole('button', { name: 'Check Answer' })).toBeEnabled();
+  });
+
+  it('plays the wrong and correct sounds, and the round music while playing', async () => {
+    const user = userEvent.setup();
+    const play = vi.spyOn(sound, 'play');
+    const music = vi.spyOn(sound, 'setMusic');
+    renderGame(<SoloGame />);
+    expect(music).toHaveBeenLastCalledWith('round');
+
+    await user.click(bank().getByRole('button', { name: 'R' }));
+    await user.click(screen.getByRole('button', { name: 'Check Answer' }));
+    await screen.findByText('Not quite. Try again.');
+    expect(play).toHaveBeenCalledWith('wrong');
+    expect(play).not.toHaveBeenCalledWith('correct');
+
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    for (const name of ['R', 'I', 'B', '📦 swap X for N']) {
+      await user.click(bank().getByRole('button', { name }));
+    }
+    await user.click(screen.getByRole('button', { name: 'Check Answer' }));
+    await screen.findByText('Correct! +60');
+    expect(play).toHaveBeenCalledWith('correct');
+    play.mockRestore();
+    music.mockRestore();
   });
 });

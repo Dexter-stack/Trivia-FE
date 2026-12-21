@@ -4,6 +4,7 @@ import HeroRebus from './HeroRebus';
 import { JoinDemo, RaceDemo, ScoreDemo, WinDemo } from './StepDemos';
 import { RebusModeDemo, SentenceModeDemo } from './ModeDemos';
 import { useInView } from './useDemo';
+import { HeaderControls } from '../components/TopBar';
 import './landing.css';
 
 const STEPS = [
@@ -59,7 +60,9 @@ export default function LandingPage() {
       </a>
       <header className="lp-nav">
         <span className="brand">[ REBUS PUZZLE GAME ]</span>
-        <nav aria-label="Account">
+        <nav aria-label="Account" className="lp-nav__end">
+          {/* The page itself explains how to play: just the sound controls here. */}
+          <HeaderControls howToPlay={false} />
           <Link className="btn btn--small btn--panel" to="/login">
             Log in
           </Link>

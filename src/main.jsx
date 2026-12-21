@@ -11,6 +11,10 @@ import { BrowserRouter } from 'react-router';
 import App from './App';
 import { AuthProvider } from './auth/AuthContext';
 import ErrorBoundary from './components/ErrorBoundary';
+import { sound } from './sound/sound';
+
+// Audio unlocks on the first tap or key press (browser autoplay rules).
+sound.install();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
