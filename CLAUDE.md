@@ -59,15 +59,16 @@ Join presence channel `room.{code}`. Events: `PlayerJoined`, `PlayerLeft`, `Matc
 Players re-join first (`POST /api/rooms/{code}/join`, idempotent), then fetch state. Account holders read `/state` first to learn whether they host. The host, playing or not, never calls `/join` (the server answers 422 for the host), including after a hand-over: it only reads `/state`, whose `me.is_host` / `me.is_player` say which view to show. A watching host also never calls `/answer` (403); in the lobby any host may call `/leave`. The host may subscribe to the presence channel; its member info has `is_host: true`.
 
 ## Decisions already made
-From `../FEATURES-PLAN.md`. Where answers, scores and puzzles live today: `../Trivia-BE/AUDIT.md`.
-1. **Stars/XP only go up** and drive rank titles and boards. **Coins** are a separate number, earned and spent on lifelines. Never spend stars.
-2. **Guests** can play challenge and custom links with no sign-up, but guest scores never reach any leaderboard. They are asked to sign up to save the score.
-3. **Server owns the truth** for anything that counts: answer checks, stars, coins, streaks. Never trust the phone.
-4. **Nigeria time:** daily puzzle and weekly boards roll over at midnight Africa/Lagos (WAT, UTC+1), decided on the server.
-5. **One concept: category.** Naija and Pidgin packs are just new categories. A category needs at least 15 puzzles to be playable, otherwise it shows "coming soon".
-6. **Custom games don't feed leaderboards** (friends could set easy timers). They give small, capped daily stars.
-7. **Low-end phones and data:** light CSS animations, tiny audio files, visible mute. Haptics work on Android only.
-8. **Content is the bottleneck.** Claude can draft puzzles but you check each one, since a rebus must be solvable from emoji, and Pidgin/Naija ones need a native check.
+From `../FEATURES-PLAN.md` (updated 2026-12-23). Where answers, scores and puzzles live: `../Trivia-BE/AUDIT.md`.
+1. **Stars = the existing XP**, shown to players as "stars". Code keeps `xp_events` and `users.xp_total`. No new star tables. Match points stay as the score inside one match. Stars only go up and drive rank titles and boards. **Coins** (step 9) are separate and are the only thing spent.
+2. **Server owns the truth** for answers, XP, coins and streaks.
+3. **Guests** can play with no sign-up but never reach boards. Existing guest merge stays.
+4. **Nigeria time** (Africa/Lagos) for daily puzzle and weekly boards, already in `config/game.php`.
+5. **One concept: category.** Naija packs are new categories. A category needs 15+ playable puzzles, otherwise "coming soon".
+6. **Ranked vs custom.** A room with default rounds and seconds is ranked and feeds boards. Changing rounds or seconds makes it custom: no boards, small capped daily XP. Choosing only a category stays ranked.
+7. **Solo XP anti-farming.** XP only for the first correct solve of each puzzle per player, and only a few wrong checks per puzzle before it pays 0. Signed-out players earn nothing.
+8. **Content is the bottleneck.** Claude drafts, you check every puzzle and explanation (Naija and Pidgin ones need a native check).
+9. **Low-end phones:** light CSS animation, tiny audio files, visible mute. Haptics are Android only.
 
 ## Rules for Claude Code
 - Plan first, then build. Keep components small and tested.
