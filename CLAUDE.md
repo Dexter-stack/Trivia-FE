@@ -41,6 +41,7 @@ Kahoot-style multiplayer Rebus & Sentence Builder trivia game. Hosts log in; pla
 ## Round data
 All puzzles live on the server (Trivia-BE `PuzzleSeeder` and the admin editor). The client never has a solution, in any mode: it submits its tile order and gets a result back. There is no local rounds file.
 - Single-player (`/solo`, `src/api/solo.js`): opens on the category picker (`CategoryPicker`, from `GET /api/categories`: a card per category plus Mix, under-15 "Coming soon"; Mix only if the list fails to load). `POST /api/solo {category?}` deals a game (tiles and slot counts only); `/check` (via `createSoloCheck`), `/hint` and `/give-up` per round. Signing in is optional; only accounts earn XP. The answer, explanation and fun fact arrive only with a correct check or a give-up, and are shown with `AnswerReveal`.
+- Daily puzzle (`/daily`, open to everyone, `src/api/daily.js`, `DailyScreen`): 3 tries on the server, then the answer, stars, streak (🔥, best, freeze) and the emoji grid with Share (Web Share API, falling back to `wa.me`) and Copy (`src/daily/share.js`: "Rebus Daily #N 🧩 2/3", the grid, the streak, the link). Guests and signed-out players play without stars or streak and see a sign-up prompt. Home shows a `DailyCard` (streak, done today); tests mock `fetchDaily` in `src/test/setup.js`.
 - Demos, examples and placeholders in the app (landing page, How to play, guide, admin form) must never use a real puzzle's answer: everything in `dist/assets` is public.
 
 ## Multiplayer screens

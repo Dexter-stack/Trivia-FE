@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { beforeEach } from 'vitest';
+import { beforeEach, vi } from 'vitest';
 
 // No test should see storage left behind by another.
 beforeEach(() => localStorage.clear());
@@ -16,3 +16,10 @@ export function setReducedMotion(reduce) {
   });
 }
 beforeEach(() => setReducedMotion(true));
+
+// Home's daily card loads GET /api/daily: keep tests off the network (the card
+// then stays hidden). The daily screen and card tests pass their own loaders.
+vi.mock('../api/daily', async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchDaily: vi.fn(() => Promise.reject(new Error('No network in tests'))),
+}));
