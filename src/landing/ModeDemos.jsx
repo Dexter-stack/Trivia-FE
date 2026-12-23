@@ -1,6 +1,7 @@
 import { useDemo } from './useDemo';
 
-// Rebus: BEAR, then the B=W rule swaps the first letter to make WEAR.
+// Rebus: CORN, then the C=H rule swaps the first letter to make HORN.
+// Demo examples are never puzzles in the game, so no answer ships in the app.
 const REBUS_FRAMES = [1300, 2000];
 
 export function RebusModeDemo() {
@@ -9,14 +10,14 @@ export function RebusModeDemo() {
   return (
     <div ref={ref} className="lp-demo lp-mode" aria-hidden="true">
       <span className="tile tile--object tile--c3 lp-mode__tile">
-        <span className="tile__face">🐻</span>
-        <span className="tile__caption">B=W</span>
+        <span className="tile__face">🌽</span>
+        <span className="tile__caption">C=H</span>
       </span>
       <span className="lp-mode__word">
         <span key={`${loop}-${swapped}`} className={`lp-mode__swap${swapped ? ' is-swapped lp-flip' : ''}`}>
-          {swapped ? 'W' : 'B'}
+          {swapped ? 'H' : 'C'}
         </span>
-        EAR
+        ORN
       </span>
     </div>
   );
@@ -24,13 +25,13 @@ export function RebusModeDemo() {
 
 // Sentence Builder: tiles hop from the bank into the answer bar in order.
 const SENTENCE = [
-  { id: 'once', face: 'Once', type: 'word' },
-  { id: 'in', face: 'in', type: 'word' },
-  { id: 'a', face: 'a', type: 'word' },
-  { id: 'blue', face: '🔵', type: 'object' },
-  { id: 'moon', face: '🌙', type: 'object' },
+  { id: 'every', face: 'Every', type: 'word' },
+  { id: 'dog', face: '🐶', type: 'object' },
+  { id: 'has', face: 'has', type: 'word' },
+  { id: 'its', face: 'its', type: 'word' },
+  { id: 'day', face: 'day', type: 'word' },
 ];
-const BANK = ['blue', 'a', 'moon', 'once', 'in'];
+const BANK = ['its', 'dog', 'day', 'every', 'has'];
 const SENTENCE_FRAMES = [700, 420, 420, 420, 420, 420, 2000];
 
 export function SentenceModeDemo() {

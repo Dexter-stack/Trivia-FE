@@ -30,16 +30,16 @@ Kahoot-style multiplayer Rebus & Sentence Builder trivia game. Hosts log in; pla
 4. Rebus rules on object tiles:
    - Letter swap: a caption under the tile like `X=N` means take the object's word and replace X with N (BOX with X=N becomes BON).
    - Letter drop: one apostrophe before a tile drops the first letter ('EAR gives AR). One apostrophe after drops the last letter; two after drop the last two (WEB'' gives W).
-5. Buttons: Check Answer, Hint (explains every emoji and symbol), Clear, "How to Read Rebus Clues" guide modal.
+5. Buttons: Check Answer, Hint (the server's hint: explains the pictures and symbols, never the answer), Give up (single-player: shows the answer, no points), Clear, "How to Read Rebus Clues" guide modal.
 6. Scoring: +60 per solved round; in multiplayer add a speed bonus (server-calculated).
    XP (accounts only, separate from points, all server-calculated): shown after each round and game with its breakdown (correct answer, speed bonus, streak, finishing the game), the level, a progress bar (`xp_into_level / xp_for_next_level`) and "Level up!". Guests earn none and see the server's "Sign up to save your XP".
 7. Sound (`src/sound/sound.js`, Web Audio, see `docs/SOUNDS.md`): effects for clicks, joins, the last-5-seconds ticks, round start, correct, wrong, streaks, time up, the scoreboard reveal, the podium fanfare and level up, plus a soft lobby loop and a faster round loop that crossfade. Every sound is synthesized unless `public/sounds/manifest.json` lists a file for it. Nothing plays before the first tap or key press; at most 4 effects at once; audio pauses in hidden tabs. Mute and the music and effects volumes are saved in localStorage (music defaults low).
 8. Style: indigo background with light lavender cards and colourful chunky buttons (Lilita One headings, Nunito body text), bracketed title `[ REBUS PUZZLE GAME ]`, total score with a star, category line, large emojis with small rule captions. Respect reduced motion: animations are skipped for users who ask for it.
 
-## Round data (single-player mode and local dev)
-JSON file, at least 12 varied rounds mixing pure rebus words (RIBBON, WEAR, ACTOR) and mixed emoji/number/word sentences (Once in a blue moon, Earth takes 365 days to orbit the Sun., Water is made of 2 H atoms and 1 O atom.).
-Round shape: `{ id, mode: "word"|"sentence", category, tiles: [{ id, type, display, rule?, hint }], solution: [tileIds] }`.
-In multiplayer the client must NOT have solutions. It submits its tile order to the server and gets a result back.
+## Round data
+All puzzles live on the server (Trivia-BE `PuzzleSeeder` and the admin editor). The client never has a solution, in any mode: it submits its tile order and gets a result back. There is no local rounds file.
+- Single-player (`/solo`, `src/api/solo.js`): `POST /api/solo` deals a game (tiles and slot counts only); `/check` (via `createSoloCheck`), `/hint` and `/give-up` per round. Signing in is optional; only accounts earn XP. The answer, explanation and fun fact arrive only with a correct check or a give-up, and are shown with `AnswerReveal`.
+- Demos, examples and placeholders in the app (landing page, How to play, guide, admin form) must never use a real puzzle's answer: everything in `dist/assets` is public.
 
 ## Multiplayer screens
 - Landing (`/` for signed-out visitors): hero "Guess the picture. Beat your friends." with "Play now as guest" (→ `/join`) and "Sign up", a looping hero rebus, "How it works" (Join, Race, Score, Win demos), the two game modes, a features strip (unreleased ones marked "Coming soon") and a closing call to action. Demos play only while on screen; with reduced motion they show their finished frame. Don't scale anything that shows an emoji in an animation (Chrome redraws the glyph every frame and blocks the page): slide it instead. Head tags and the share image are in `index.html` and `public/`; `VITE_SITE_URL` makes their links absolute. Keep Lighthouse performance at 90 or more: the game, room, solo, leaderboard and admin screens load lazily, and pusher-js stays out of the first load.
@@ -57,6 +57,17 @@ In multiplayer the client must NOT have solutions. It submits its tile order to 
 ## Realtime contract
 Join presence channel `room.{code}`. Events: `PlayerJoined`, `PlayerLeft`, `MatchStarted`, `RoundStarted` (puzzle + server deadline), `AnswerResult`, `ScoreboardUpdated`, `RoundEnded` (with `answer` and the round's `xp` list), `MatchEnded` (with the game's `xp` list), and in the lobby `HostChanged` (`host_id`, `host_name`, `previous_host_id`, `reason`: `left` or `disconnected`) and `RoomClosed` (`reason: host_left`). Payloads with players include `is_guest`. On reconnect, call the state sync endpoint (`GET /api/rooms/{code}/state`) and rebuild the UI from it.
 Players re-join first (`POST /api/rooms/{code}/join`, idempotent), then fetch state. Account holders read `/state` first to learn whether they host. The host, playing or not, never calls `/join` (the server answers 422 for the host), including after a hand-over: it only reads `/state`, whose `me.is_host` / `me.is_player` say which view to show. A watching host also never calls `/answer` (403); in the lobby any host may call `/leave`. The host may subscribe to the presence channel; its member info has `is_host: true`.
+
+## Decisions already made
+From `../FEATURES-PLAN.md`. Where answers, scores and puzzles live today: `../Trivia-BE/AUDIT.md`.
+1. **Stars/XP only go up** and drive rank titles and boards. **Coins** are a separate number, earned and spent on lifelines. Never spend stars.
+2. **Guests** can play challenge and custom links with no sign-up, but guest scores never reach any leaderboard. They are asked to sign up to save the score.
+3. **Server owns the truth** for anything that counts: answer checks, stars, coins, streaks. Never trust the phone.
+4. **Nigeria time:** daily puzzle and weekly boards roll over at midnight Africa/Lagos (WAT, UTC+1), decided on the server.
+5. **One concept: category.** Naija and Pidgin packs are just new categories. A category needs at least 15 puzzles to be playable, otherwise it shows "coming soon".
+6. **Custom games don't feed leaderboards** (friends could set easy timers). They give small, capped daily stars.
+7. **Low-end phones and data:** light CSS animations, tiny audio files, visible mute. Haptics work on Android only.
+8. **Content is the bottleneck.** Claude can draft puzzles but you check each one, since a rebus must be solvable from emoji, and Pidgin/Naija ones need a native check.
 
 ## Rules for Claude Code
 - Plan first, then build. Keep components small and tested.

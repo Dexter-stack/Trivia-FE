@@ -72,4 +72,43 @@ describe('gameReducer', () => {
     const s = run(start(), { type: 'PLACE', id: 't1' }, { type: 'CHECK_START' }, win, { type: 'RESTART', bank: ['t1', 't2'] });
     expect(s).toMatchObject({ roundIndex: 0, score: 0, answer: [], status: 'playing', bank: ['t1', 't2'] });
   });
+
+  it('keeps the reveal and XP from a correct server result, and clears them on the next round', () => {
+    const reveal = { round: 1, text: 'A' };
+    const xp = { eligible: true, earned: 100 };
+    let s = run(start(), { type: 'PLACE', id: 't1' }, { type: 'CHECK_START' }, { ...win, result: { ...win.result, reveal, xp } });
+    expect(s).toMatchObject({ reveal, xp });
+    s = gameReducer(s, { type: 'NEXT', bank: ['t1'] });
+    expect(s).toMatchObject({ reveal: null, xp: null, hint: null });
+  });
+
+  it('gives up: reveals the answer with no points, locks the board, then moves on', () => {
+    const reveal = { round: 1, text: 'A' };
+    let s = run(start(), { type: 'PLACE', id: 't1' }, { type: 'GIVE_UP_START' });
+    expect(s.status).toBe('givingUp');
+    expect(gameReducer(s, { type: 'CHECK_START' })).toBe(s);
+
+    s = gameReducer(s, { type: 'GIVE_UP_RESULT', roundId: 'a', result: { score: 0, reveal } });
+    expect(s).toMatchObject({ status: 'revealed', reveal, score: 0, lastPoints: 0 });
+    expect(gameReducer(s, { type: 'PLACE', id: 't2' })).toBe(s);
+
+    s = gameReducer(s, { type: 'NEXT', bank: ['t1'] });
+    expect(s).toMatchObject({ roundIndex: 1, status: 'playing', reveal: null });
+  });
+
+  it('ignores a give-up result for another round and records give-up errors', () => {
+    const s = run(start(), { type: 'GIVE_UP_START' });
+    expect(gameReducer(s, { type: 'GIVE_UP_RESULT', roundId: 'b', result: {} })).toBe(s);
+    expect(gameReducer(s, { type: 'GIVE_UP_ERROR', message: 'offline' })).toMatchObject({ status: 'error', error: 'offline' });
+  });
+
+  it('tracks the hint for the current round only', () => {
+    let s = gameReducer(start(), { type: 'HINT_START', roundId: 'a' });
+    expect(s.hint).toEqual({ roundId: 'a', status: 'loading', text: null, error: null });
+    expect(gameReducer(s, { type: 'HINT_RESULT', roundId: 'b', hint: { text: 'x' } })).toBe(s);
+    s = gameReducer(s, { type: 'HINT_RESULT', roundId: 'a', hint: { text: 'A clue' } });
+    expect(s.hint).toMatchObject({ status: 'ready', text: 'A clue' });
+    s = gameReducer(s, { type: 'HINT_ERROR', roundId: 'a', message: 'offline' });
+    expect(s.hint).toMatchObject({ status: 'error', error: 'offline' });
+  });
 });

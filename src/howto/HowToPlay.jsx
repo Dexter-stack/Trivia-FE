@@ -27,13 +27,13 @@ const EXAMPLES = [
     badge: 'Complete Sentence',
     category: 'Sayings',
     tiles: [
-      { id: 'once', face: 'Once', type: 'word' },
-      { id: 'in', face: 'in', type: 'word' },
-      { id: 'a', face: 'a', type: 'word' },
-      { id: 'blue', face: '🔵', type: 'object' },
-      { id: 'moon', face: '🌙', type: 'object' },
+      { id: 'every', face: 'Every', type: 'word' },
+      { id: 'dog', face: '🐶', type: 'object' },
+      { id: 'has', face: 'has', type: 'word' },
+      { id: 'its', face: 'its', type: 'word' },
+      { id: 'day', face: 'day', type: 'word' },
     ],
-    answer: 'Once in a blue moon',
+    answer: 'Every dog has its day',
   },
 ];
 
@@ -142,7 +142,7 @@ function StaticSteps({ className }) {
       </ol>
       <p className="htp-modes">
         <b>Rebus</b>: read the emoji into one word (🐝 + 🍃 = BELIEF). <b>Sentence Builder</b>: put the tiles in order to
-        finish a saying (“Once in a blue moon”).
+        finish a saying (“Every dog has its day”).
       </p>
     </section>
   );

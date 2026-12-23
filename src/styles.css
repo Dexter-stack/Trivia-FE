@@ -577,6 +577,9 @@ a {
 .banner--wait {
   background: var(--yellow);
 }
+.banner--revealed {
+  background: var(--yellow);
+}
 .banner--error {
   background: var(--lav);
 }
@@ -621,27 +624,9 @@ a {
   gap: 8px;
   margin-bottom: 8px;
 }
-.hint__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.hint__list li {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  padding: 8px 0;
-  border-top: 1.5px solid var(--lav-2);
+.hint__text {
   font-weight: 700;
-}
-.hint__list li:first-child {
-  border-top: 0;
-}
-.hint__symbol {
-  min-width: 2.4rem;
-  text-align: center;
-  font-family: var(--display);
-  font-size: 1.5rem;
+  line-height: 1.45;
 }
 .hint__note {
   margin-top: 8px;
