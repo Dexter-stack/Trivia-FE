@@ -1,3 +1,5 @@
+import { FriendlyBadge } from './RoomSettingsInfo';
+import { ROUND_CHOICES, SECONDS_CHOICES } from './roomSettings';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import Avatar from '../components/Avatar';
@@ -27,7 +29,7 @@ export default function Results({
   meId,
   winnerIds,
   roundsTotal,
-  difficulty = null,
+  room = null, // its settings, for the friendly label and Play Again
   canHost = false,
   guestFrom = null,
   xp = null, // this player's XP entry for the whole game
@@ -50,13 +52,20 @@ export default function Results({
         ? `${winners[0].name} wins!`
         : `${winners.map((w) => w.name).join(' & ')} tie!`;
 
-  // Play again (admins only): a fresh room with the same rounds and difficulty, you hosting.
+  // Play again (signed-in members): a fresh room with the same settings, you hosting.
   const playAgain = async () => {
     setBusy(true);
     setError(null);
     try {
-      const room = await createRoom(roundsTotal ?? undefined, difficulty ?? undefined);
-      navigate(`/room/${room.code}`);
+      const next = await createRoom({
+        category: room?.category ?? null,
+        difficulty: room?.difficulty ?? undefined,
+        // Older rooms may have counts the form no longer offers: let the server default those.
+        rounds: ROUND_CHOICES.includes(roundsTotal) ? roundsTotal : undefined,
+        seconds: SECONDS_CHOICES.includes(room?.roundSeconds) ? room.roundSeconds : undefined,
+        name: room?.name ?? undefined,
+      });
+      navigate(`/room/${next.code}`);
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -73,6 +82,7 @@ export default function Results({
         </p>
         <h2 className="title results__headline">{headline}</h2>
         {roundsTotal && <p className="subtitle">{roundsTotal} {roundsTotal === 1 ? 'round' : 'rounds'} complete</p>}
+        {room && <FriendlyBadge room={room} className="friendly-badge--center" />}
         <div className="podium podium--reveal">
           <PodiumSpot player={second} place={2} />
           <PodiumSpot player={first} place={1} />

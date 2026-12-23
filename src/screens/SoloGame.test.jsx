@@ -78,6 +78,7 @@ function fakeApi({ xp = XP, start } = {}) {
     };
   });
   return {
+    categories: vi.fn().mockResolvedValue(CATEGORIES),
     start: start ?? vi.fn().mockResolvedValue(GAME),
     check: vi.fn(() => checkFn),
     checkFn,
@@ -86,7 +87,22 @@ function fakeApi({ xp = XP, start } = {}) {
   };
 }
 
-const renderGame = (api) => render(<MemoryRouter>{<SoloGame api={api} />}</MemoryRouter>);
+const CATEGORIES = {
+  categories: [
+    { name: 'Animals & Nature', puzzles: 21, beginner: 13, standard: 8, playable: true },
+    { name: 'Football', puzzles: 6, beginner: 2, standard: 4, playable: false },
+  ],
+  mix: { puzzles: 27, beginner: 15, standard: 12 },
+  minPuzzles: 15,
+};
+
+const renderPicker = (api) => render(<MemoryRouter>{<SoloGame api={api} />}</MemoryRouter>);
+
+/** Render, then start with the default pick (Mix). */
+async function renderGame(api) {
+  renderPicker(api);
+  await userEvent.click(await screen.findByRole('button', { name: 'Start' }));
+}
 
 async function solveRoundOne(user) {
   await user.click(bank().getByRole('button', { name: 'W' }));
@@ -97,11 +113,11 @@ async function solveRoundOne(user) {
 describe('SoloGame', () => {
   it('starts a game on the server and shows the first round', async () => {
     const api = fakeApi();
-    renderGame(api);
+    await renderGame(api);
 
-    expect(screen.getByRole('status')).toHaveTextContent('Getting your puzzles…');
     expect(await screen.findByText('Round 1 of 2')).toBeInTheDocument();
     expect(api.start).toHaveBeenCalledTimes(1);
+    expect(api.start).toHaveBeenCalledWith({ category: null });
     expect(api.check).toHaveBeenCalledWith('G1');
     expect(screen.getByText('Your answer (2 tiles)')).toBeInTheDocument();
     expect(screen.getByText('Target Word')).toBeInTheDocument();
@@ -113,7 +129,7 @@ describe('SoloGame', () => {
   it('shows an error with a retry when the game cannot start', async () => {
     const user = userEvent.setup();
     const start = vi.fn().mockRejectedValueOnce(new Error('Could not reach the server.')).mockResolvedValue(GAME);
-    renderGame(fakeApi({ start }));
+    await renderGame(fakeApi({ start }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach the server.');
     await user.click(screen.getByRole('button', { name: 'Try again' }));
@@ -123,7 +139,7 @@ describe('SoloGame', () => {
   it('places, removes and clears tiles, and sends the order to the server', async () => {
     const user = userEvent.setup();
     const api = fakeApi();
-    renderGame(api);
+    await renderGame(api);
     await screen.findByText('Round 1 of 2');
 
     await user.click(bank().getByRole('button', { name: 'S' }));
@@ -144,7 +160,7 @@ describe('SoloGame', () => {
 
   it('after a solve shows the server score, the answer with its explanation and fun fact, and the XP card', async () => {
     const user = userEvent.setup();
-    renderGame(fakeApi());
+    await renderGame(fakeApi());
     await screen.findByText('Round 1 of 2');
 
     await solveRoundOne(user);
@@ -165,7 +181,7 @@ describe('SoloGame', () => {
 
   it('asks a signed-out player to sign up instead of showing XP', async () => {
     const user = userEvent.setup();
-    renderGame(fakeApi({ xp: GUEST_XP }));
+    await renderGame(fakeApi({ xp: GUEST_XP }));
     await screen.findByText('Round 1 of 2');
 
     await solveRoundOne(user);
@@ -177,7 +193,7 @@ describe('SoloGame', () => {
   it('fetches the hint from the server once per round', async () => {
     const user = userEvent.setup();
     const api = fakeApi();
-    renderGame(api);
+    await renderGame(api);
     await screen.findByText('Round 1 of 2');
 
     await user.click(screen.getByRole('button', { name: 'Hint' }));
@@ -194,7 +210,7 @@ describe('SoloGame', () => {
     const user = userEvent.setup();
     const api = fakeApi();
     api.hint.mockRejectedValueOnce(new Error('Too many requests.'));
-    renderGame(api);
+    await renderGame(api);
     await screen.findByText('Round 1 of 2');
 
     await user.click(screen.getByRole('button', { name: 'Hint' }));
@@ -208,7 +224,7 @@ describe('SoloGame', () => {
   it('gives up: shows the answer with no points, then moves on', async () => {
     const user = userEvent.setup();
     const api = fakeApi();
-    renderGame(api);
+    await renderGame(api);
     await screen.findByText('Round 1 of 2');
 
     await user.click(screen.getByRole('button', { name: 'Give up' }));
@@ -228,7 +244,7 @@ describe('SoloGame', () => {
     const user = userEvent.setup();
     const api = fakeApi();
     api.checkFn.mockRejectedValueOnce(new Error('Server unavailable'));
-    renderGame(api);
+    await renderGame(api);
     await screen.findByText('Round 1 of 2');
 
     await solveRoundOne(user);
@@ -239,7 +255,7 @@ describe('SoloGame', () => {
   it('shows the results with the server maximum, and Play Again starts a new game', async () => {
     const user = userEvent.setup();
     const api = fakeApi();
-    renderGame(api);
+    await renderGame(api);
     await screen.findByText('Round 1 of 2');
 
     await solveRoundOne(user);
@@ -257,9 +273,55 @@ describe('SoloGame', () => {
     expect(screen.getByLabelText('Total score 0')).toBeInTheDocument();
   });
 
+  it('starts on a category picker: Mix by default, small categories coming soon', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi();
+    renderPicker(api);
+
+    expect(await screen.findByRole('radio', { name: /Animals & Nature/ })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: /Mix/ })).toBeChecked();
+    expect(screen.getByText('Every category · 27 puzzles')).toBeInTheDocument();
+    expect(screen.getByText('21 puzzles')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Football/ })).toBeDisabled();
+    expect(screen.getByText('6 of 15 puzzles')).toBeInTheDocument();
+    expect(screen.getByText('Coming soon')).toBeInTheDocument();
+    expect(api.start).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('radio', { name: /Animals & Nature/ }));
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    expect(await screen.findByText('Round 1 of 2')).toBeInTheDocument();
+    expect(api.start).toHaveBeenCalledWith({ category: 'Animals & Nature' });
+  });
+
+  it('plays Mix when the categories cannot load', async () => {
+    const user = userEvent.setup();
+    const api = { ...fakeApi(), categories: vi.fn().mockRejectedValue(new Error('offline')) };
+    renderPicker(api);
+
+    expect(await screen.findByText('Could not load the categories, so Mix it is.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    expect(await screen.findByText('Round 1 of 2')).toBeInTheDocument();
+    expect(api.start).toHaveBeenCalledWith({ category: null });
+  });
+
+  it('goes back to the picker from the results', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi();
+    await renderGame(api);
+    await screen.findByText('Round 1 of 2');
+    await solveRoundOne(user);
+    await user.click(await screen.findByRole('button', { name: 'Next round' }));
+    await user.click(bank().getByRole('button', { name: '☀️' }));
+    await user.click(screen.getByRole('button', { name: 'Check Answer' }));
+    await user.click(await screen.findByRole('button', { name: 'See results' }));
+
+    await user.click(await screen.findByRole('button', { name: 'Pick another category' }));
+    expect(await screen.findByRole('radio', { name: /Mix/ })).toBeChecked();
+  });
+
   it('opens and closes the rebus guide', async () => {
     const user = userEvent.setup();
-    renderGame(fakeApi());
+    await renderGame(fakeApi());
     await screen.findByText('Round 1 of 2');
 
     await user.click(screen.getByRole('button', { name: 'How to Read Rebus Clues' }));
@@ -272,7 +334,7 @@ describe('SoloGame', () => {
     const user = userEvent.setup();
     const play = vi.spyOn(sound, 'play');
     const music = vi.spyOn(sound, 'setMusic');
-    renderGame(fakeApi());
+    await renderGame(fakeApi());
     await screen.findByText('Round 1 of 2');
     expect(music).toHaveBeenLastCalledWith('round');
 

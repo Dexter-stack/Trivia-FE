@@ -77,12 +77,22 @@ describe('joinAsGuest', () => {
 });
 
 describe('createRoom', () => {
-  it('sends rounds and difficulty, and reads the difficulty back', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(json(201, { data: serverRoom({ players: [], difficulty: 'mixed', rounds_total: 20 }) }));
+  it('sends the settings, and reads them back', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      json(201, { data: serverRoom({ players: [], difficulty: 'mixed', rounds_total: 15, round_seconds: 45, name: 'Office', is_ranked: false }) }),
+    );
     vi.stubGlobal('fetch', fetchMock);
-    const room = await createRoom(20, 'mixed');
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ rounds: 20, difficulty: 'mixed' });
-    expect(room.difficulty).toBe('mixed');
+    const room = await createRoom({ difficulty: 'mixed', rounds: 15, seconds: 45, name: '  Office ', play: true });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ difficulty: 'mixed', rounds: 15, seconds: 45, name: 'Office', play: true });
+    expect(room).toMatchObject({ difficulty: 'mixed', roundSeconds: 45, name: 'Office', category: null, isRanked: false });
+  });
+
+  it('sends a category without a difficulty (a category plays every difficulty)', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(json(201, { data: serverRoom({ players: [], category: 'Football' }) }));
+    vi.stubGlobal('fetch', fetchMock);
+    const room = await createRoom({ category: 'Football', difficulty: 'beginner', name: '   ' });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ category: 'Football' });
+    expect(room).toMatchObject({ category: 'Football', isRanked: true }); // older servers send no is_ranked: ranked
   });
 
   it('sends no body when no options are given', async () => {

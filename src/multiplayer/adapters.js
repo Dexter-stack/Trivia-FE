@@ -66,6 +66,10 @@ export function toRoom(room, receivedAt = Date.now()) {
     roundsTotal: r.rounds_total ?? null,
     roundSeconds: r.round_seconds ?? null,
     difficulty: r.difficulty ?? null, // beginner | standard | mixed
+    name: r.name ?? null, // the host's optional room name
+    category: r.category ?? null, // null = Mix
+    // Friendly rooms (changed rounds or seconds) don't count for boards; older servers send nothing: ranked.
+    isRanked: r.is_ranked !== false,
     players: (unwrap(r.players) ?? []).map(toPlayer),
     currentRound: r.current_round ? toRound(r.current_round, receivedAt) : null,
   };

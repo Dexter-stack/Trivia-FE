@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { howTo } from '../howto/howtoStore';
 import QrCode from '../components/QrCode';
-import { DIFFICULTY_LABELS } from './difficulty';
+import RoomSettingsInfo from './RoomSettingsInfo';
 import { inviteHost, inviteUrl as shareUrl } from './share';
 
 // Rebus bits drifting in the background (decoration only).
@@ -102,10 +102,7 @@ export default function HostLobby({ room, onStart, onLeave }) {
             How to play
           </button>
         </span>
-        <span className="stage__meta">
-          {room.difficulty && `${DIFFICULTY_LABELS[room.difficulty] ?? room.difficulty} · `}
-          {room.roundsTotal} {room.roundsTotal === 1 ? 'round' : 'rounds'} · {room.roundSeconds} sec each
-        </span>
+        <RoomSettingsInfo room={room} className="stage__meta" />
         <span className="stage__count" aria-label={`${room.players.length} of ${room.maxPlayers} players`}>
           <span aria-hidden="true">👤</span> {room.players.length}
         </span>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import Hud from '../components/Hud';
 import RoundMeta from '../components/RoundMeta';
@@ -15,57 +15,80 @@ import XpCard from '../xp/XpCard';
 import { useGame } from '../game/useGame';
 import { createSoloCheck } from '../game/serverCheck';
 import { getSoloHint, giveUpSolo, startSolo } from '../api/solo';
+import { fetchCategories } from '../api/categories';
+import CategoryPicker from '../categories/CategoryPicker';
+import { useCategories } from '../categories/useCategories';
 import { useAnswerSounds, useMusic, useSoundCue } from '../sound/useSound';
 import { withColors } from '../ui/look';
 
 /** The server calls single-player makes. Tests pass fakes. */
 export const soloApi = {
-  start: () => startSolo(),
+  categories: fetchCategories,
+  start: (choice) => startSolo(choice),
   check: (gameId) => createSoloCheck(gameId),
   hint: (gameId, number) => getSoloHint(gameId, number),
   giveUp: (gameId, number) => giveUpSolo(gameId, number),
 };
 
 /**
- * Single-player: the server deals the puzzles and checks every answer, so
- * the app never holds a solution. Signed-out players can play; only
- * accounts earn XP. "Play Again" asks the server for a new game.
+ * Single-player: pick a category (or Mix), then the server deals the
+ * puzzles and checks every answer, so the app never holds a solution.
+ * Signed-out players can play; only accounts earn XP. "Play Again" asks
+ * the server for a new game in the same category.
  */
 export default function SoloGame({ api = soloApi }) {
-  const [load, setLoad] = useState({ status: 'loading', game: null, error: null });
+  const [load, setLoad] = useState({ status: 'picking', game: null, error: null });
+  const [category, setCategory] = useState(null);
   const starting = useRef(false);
+  const categories = useCategories(api.categories);
 
   const start = useCallback(async () => {
-    if (starting.current) return; // one request at a time (and once under StrictMode)
+    if (starting.current) return; // one request at a time
     starting.current = true;
     setLoad({ status: 'loading', game: null, error: null });
     try {
-      setLoad({ status: 'ready', game: await api.start(), error: null });
+      setLoad({ status: 'ready', game: await api.start({ category }), error: null });
     } catch (err) {
-      setLoad({ status: 'error', game: null, error: err?.message || 'Could not start a game.' });
+      const message = err?.errors?.category?.[0] ?? err?.message ?? 'Could not start a game.';
+      setLoad({ status: 'error', game: null, error: message });
     } finally {
       starting.current = false;
     }
-  }, [api]);
+  }, [api, category]);
 
-  useEffect(() => {
-    start();
-  }, [start]);
+  const pickAgain = useCallback(() => setLoad({ status: 'picking', game: null, error: null }), []);
 
-  if (load.status === 'ready') return <SoloPlay key={load.game.id} game={load.game} api={api} onRestart={start} />;
+  if (load.status === 'ready') {
+    return <SoloPlay key={load.game.id} game={load.game} api={api} onRestart={start} onPickCategory={pickAgain} />;
+  }
 
   return (
     <main className="app">
       <p className="brand">[ REBUS PUZZLE GAME ]</p>
-      {load.status === 'loading' ? (
+      {load.status === 'picking' && (
+        <section className="panel" aria-label="Pick a category" style={{ padding: 16 }}>
+          <h2 className="title" style={{ fontSize: '1.4rem', textAlign: 'left' }}>
+            Practise solo
+          </h2>
+          <CategoryPicker value={category} onChange={setCategory} data={categories.data} status={categories.status} name="solo-category" />
+          <button type="button" className="btn btn--green btn--big btn--block" onClick={start}>
+            Start
+          </button>
+        </section>
+      )}
+      {load.status === 'loading' && (
         <p className="subtitle" role="status">
           Getting your puzzles…
         </p>
-      ) : (
+      )}
+      {load.status === 'error' && (
         <section className="card" role="alert" style={{ textAlign: 'center' }}>
           <p>Could not start a game: {load.error}</p>
           <button type="button" className="btn btn--green btn--block" onClick={start}>
             Try again
+          </button>
+          <button type="button" className="link-btn" onClick={pickAgain}>
+            Pick another category
           </button>
         </section>
       )}
@@ -77,7 +100,7 @@ export default function SoloGame({ api = soloApi }) {
   );
 }
 
-function SoloPlay({ game, api, onRestart }) {
+function SoloPlay({ game, api, onRestart, onPickCategory }) {
   const check = useMemo(() => api.check(game.id), [api, game.id]);
   const extras = useMemo(
     () => ({
@@ -105,7 +128,7 @@ function SoloPlay({ game, api, onRestart }) {
   if (finished) {
     return (
       <main className="app">
-        <GameOver score={state.score} maxScore={game.maxScore} onRestart={onRestart} />
+        <GameOver score={state.score} maxScore={game.maxScore} onRestart={onRestart} onPickCategory={onPickCategory} />
         <GuideModal open={guideOpen} onClose={closeGuide} />
       </main>
     );

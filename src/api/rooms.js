@@ -19,16 +19,22 @@ async function request(path, method, adapt, payload) {
 /**
  * These return a RoomResource, mapped by toRoom.
  * createRoom: any signed-in member or admin (guests get 403 account_required).
- * play: the host also plays (default: members yes, admins no). The other options are
- * optional: rounds (server default 10, at most the number of puzzles at that
- * difficulty, else a 422 on errors.rounds) and difficulty (beginner | standard
- * | mixed, server default beginner; unknown values are a 422 on errors.difficulty).
+ * Every setting is optional; the server checks them all (422s keyed by field):
+ *   category  a playable category, or null for Mix (errors.category: unknown or coming soon)
+ *   difficulty beginner | standard | mixed, for Mix only (server default beginner)
+ *   rounds    5, 10 or 15 (default 10), at most the puzzles in the pool
+ *   seconds   15, 30 or 45 per round (default 30)
+ *   name      2 to 40 characters, filtered like player names
+ *   play      the host also plays (default: members yes, admins no)
+ * Only the default rounds and seconds make a ranked room (room.isRanked).
  */
-export const createRoom = (rounds, difficulty, play) => {
+export const createRoom = ({ category = null, difficulty, rounds, seconds, name, play } = {}) => {
   const payload = {
+    ...(category && { category }),
+    ...(!category && difficulty && { difficulty }),
     ...(rounds && { rounds }),
-    ...(difficulty && { difficulty }),
-    // Does the host also play? Server default: members do, admins don't.
+    ...(seconds && { seconds }),
+    ...(name?.trim() && { name: name.trim() }),
     ...(typeof play === 'boolean' && { play }),
   };
   return request('/api/rooms', 'POST', toRoom, Object.keys(payload).length ? payload : undefined);

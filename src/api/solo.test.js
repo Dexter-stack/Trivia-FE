@@ -34,6 +34,7 @@ describe('solo API', () => {
 
     expect(game).toEqual({
       id: '01JGAME',
+      category: null,
       score: 0,
       maxScore: 120,
       rounds: [
@@ -65,6 +66,12 @@ describe('solo API', () => {
     const [, init] = fetchImpl.mock.calls[0];
     expect(JSON.parse(init.body)).toEqual({ difficulty: 'beginner' });
     expect(init.headers.Authorization).toBe('Bearer tok');
+  });
+
+  it('sends a category instead of a difficulty', async () => {
+    const fetchImpl = jsonResponse(201, SERVER_GAME);
+    await startSolo({ category: 'Football', difficulty: 'beginner' }, opts(fetchImpl));
+    expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual({ category: 'Football' });
   });
 
   it('rejects a malformed game', () => {
