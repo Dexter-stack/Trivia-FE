@@ -6,6 +6,7 @@ const STATUS = [
   { value: '', label: 'Active and retired' },
   { value: '1', label: 'Active only' },
   { value: '0', label: 'Retired only' },
+  { value: 'draft', label: 'Drafts only' },
 ];
 
 /** Admins: every puzzle, filterable, with links to edit or add one. */
@@ -26,7 +27,8 @@ export default function PuzzlesScreen() {
       setResult(
         await listPuzzles({
           difficulty: query.difficulty || undefined,
-          active: query.active === '' ? undefined : query.active === '1',
+          active: query.active === '' || query.active === 'draft' ? undefined : query.active === '1',
+          draft: query.active === 'draft' ? true : undefined,
           search: query.search,
           page,
         }),
@@ -138,6 +140,7 @@ export default function PuzzlesScreen() {
                     {p.difficulty}
                   </span>
                   {!p.active && <span className="pill pill--dark">retired</span>}
+                  {p.active && p.is_draft && <span className="pill pill--dark">draft</span>}
                 </Link>
               </li>
             ))}
