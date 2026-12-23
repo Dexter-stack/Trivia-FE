@@ -17,6 +17,22 @@ export default function ResultBanner({ status, solvedAnswer, points, alreadySolv
       </div>
     );
   }
+  if (status === 'revealed') {
+    return (
+      <div className="banner banner--revealed" role="status">
+        <div>
+          <p className="banner__title">Answer shown</p>
+          <p className="banner__note">No points this round.</p>
+        </div>
+        {onNext && (
+          <button type="button" className="btn btn--small" onClick={onNext}>
+            {isLastRound ? 'See results' : 'Next round'}
+            <span aria-hidden="true">→</span>
+          </button>
+        )}
+      </div>
+    );
+  }
   if (status === 'wrong') {
     return (
       <div className="banner banner--wrong" role="status">

@@ -3,143 +3,287 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import SoloGame from './SoloGame';
-import { createServerCheck } from '../game/serverCheck';
-import { jsonResponse } from '../test/fakeFetch';
 import { sound } from '../sound/sound';
 
 const bank = () => within(screen.getByRole('region', { name: 'Tile bank' }));
 const answer = () => within(screen.getByRole('region', { name: 'Your answer' }));
 
-const renderGame = (ui) => render(<MemoryRouter>{ui}</MemoryRouter>);
+// What toSoloGame returns: tiles only, never a solution.
+const GAME = {
+  id: 'G1',
+  score: 0,
+  maxScore: 120,
+  rounds: [
+    {
+      id: '1',
+      number: 1,
+      mode: 'word',
+      category: 'Everyday',
+      prompt: 'What you do with clothes',
+      slots: 2,
+      tiles: [
+        { id: 'ear', type: 'object', display: '👂' },
+        { id: 's', type: 'letter', display: 'S' },
+        { id: 'w', type: 'letter', display: 'W' },
+      ],
+    },
+    {
+      id: '2',
+      number: 2,
+      mode: 'sentence',
+      category: 'Nature',
+      prompt: null,
+      slots: 1,
+      tiles: [{ id: 'sun', type: 'object', display: '☀️' }],
+    },
+  ],
+};
+
+const REVEAL = {
+  round: 1,
+  text: 'WEAR',
+  tileIds: ['w', 'ear'],
+  explanation: 'W + 👂 EAR = WEAR.',
+  funFact: 'Your ears help you balance.',
+};
+
+const XP = {
+  eligible: true,
+  earned: 100,
+  breakdown: { correct: 100, speed: 0, streak: 0, finished: 0 },
+  total: 100,
+  level: 2,
+  into: 0,
+  forNext: 300,
+  levelUp: true,
+  message: null,
+};
+
+const GUEST_XP = { eligible: false, earned: 0, breakdown: null, message: 'Sign up to save your XP' };
+
+/** A fake server: round 1 is W then 👂; round 2 is ☀️. */
+function fakeApi({ xp = XP, start } = {}) {
+  let score = 0;
+  const checkFn = vi.fn(async (roundId, tileIds) => {
+    const right = roundId === '1' ? ['w', 'ear'] : ['sun'];
+    if (JSON.stringify(tileIds) !== JSON.stringify(right)) return { correct: false, points: 0, answer: null, score };
+    score += 60;
+    return {
+      correct: true,
+      points: 60,
+      answer: null,
+      score,
+      reveal: roundId === '1' ? REVEAL : { round: 2, text: 'SUN', tileIds: ['sun'], explanation: null, funFact: null },
+      xp,
+    };
+  });
+  return {
+    start: start ?? vi.fn().mockResolvedValue(GAME),
+    check: vi.fn(() => checkFn),
+    checkFn,
+    hint: vi.fn().mockResolvedValue({ text: '👂 is an EAR. W is just a letter.', rules: [] }),
+    giveUp: vi.fn().mockResolvedValue({ score, reveal: REVEAL }),
+  };
+}
+
+const renderGame = (api) => render(<MemoryRouter>{<SoloGame api={api} />}</MemoryRouter>);
+
+async function solveRoundOne(user) {
+  await user.click(bank().getByRole('button', { name: 'W' }));
+  await user.click(bank().getByRole('button', { name: '👂' }));
+  await user.click(screen.getByRole('button', { name: 'Check Answer' }));
+}
 
 describe('SoloGame', () => {
-  it('shows the round, score, badge, category and answer slots', () => {
-    renderGame(<SoloGame />);
-    expect(screen.getByText('Round 1 of 16')).toBeInTheDocument();
-    expect(screen.getByText('Your answer (4 tiles)')).toBeInTheDocument();
-    expect(screen.getByLabelText('Total score 0')).toBeInTheDocument();
+  it('starts a game on the server and shows the first round', async () => {
+    const api = fakeApi();
+    renderGame(api);
+
+    expect(screen.getByRole('status')).toHaveTextContent('Getting your puzzles…');
+    expect(await screen.findByText('Round 1 of 2')).toBeInTheDocument();
+    expect(api.start).toHaveBeenCalledTimes(1);
+    expect(api.check).toHaveBeenCalledWith('G1');
+    expect(screen.getByText('Your answer (2 tiles)')).toBeInTheDocument();
     expect(screen.getByText('Target Word')).toBeInTheDocument();
-    expect(screen.getByText('Gift wrapping')).toBeInTheDocument();
+    expect(screen.getByText('Everyday')).toBeInTheDocument();
+    expect(screen.getByText('What you do with clothes')).toBeInTheDocument();
+    expect(screen.getByLabelText('Total score 0')).toBeInTheDocument();
   });
 
-  it('places tiles, removes one, clears, and solves round 1', async () => {
+  it('shows an error with a retry when the game cannot start', async () => {
     const user = userEvent.setup();
-    renderGame(<SoloGame />);
+    const start = vi.fn().mockRejectedValueOnce(new Error('Could not reach the server.')).mockResolvedValue(GAME);
+    renderGame(fakeApi({ start }));
 
-    await user.click(bank().getByRole('button', { name: 'R' }));
-    await user.click(bank().getByRole('button', { name: 'T' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach the server.');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Round 1 of 2')).toBeInTheDocument();
+  });
+
+  it('places, removes and clears tiles, and sends the order to the server', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi();
+    renderGame(api);
+    await screen.findByText('Round 1 of 2');
+
+    await user.click(bank().getByRole('button', { name: 'S' }));
+    await user.click(bank().getByRole('button', { name: 'W' }));
     expect(answer().getAllByRole('button')).toHaveLength(2);
-
-    await user.click(answer().getByRole('button', { name: 'Remove T' }));
+    await user.click(answer().getByRole('button', { name: 'Remove S' }));
     expect(answer().getAllByRole('button')).toHaveLength(1);
-
     await user.click(screen.getByRole('button', { name: 'Clear' }));
     expect(answer().queryAllByRole('button')).toHaveLength(0);
 
-    await user.click(screen.getByRole('button', { name: 'I' }));
-    await user.click(screen.getByRole('button', { name: 'R' }));
+    await user.click(bank().getByRole('button', { name: '👂' }));
+    await user.click(bank().getByRole('button', { name: 'W' }));
     await user.click(screen.getByRole('button', { name: 'Check Answer' }));
     expect(await screen.findByText('Not quite. Try again.')).toBeInTheDocument();
+    expect(api.checkFn).toHaveBeenLastCalledWith('1', ['ear', 'w']);
+    expect(screen.queryByText('The answer was')).not.toBeInTheDocument();
+  });
 
-    await user.click(screen.getByRole('button', { name: 'Clear' }));
-    for (const name of ['R', 'I', 'B', '📦 swap X for N']) {
-      await user.click(bank().getByRole('button', { name }));
-    }
-    await user.click(screen.getByRole('button', { name: 'Check Answer' }));
+  it('after a solve shows the server score, the answer with its explanation and fun fact, and the XP card', async () => {
+    const user = userEvent.setup();
+    renderGame(fakeApi());
+    await screen.findByText('Round 1 of 2');
+
+    await solveRoundOne(user);
 
     expect(await screen.findByText('Correct! +60')).toBeInTheDocument();
     expect(screen.getByLabelText('Total score 60')).toBeInTheDocument();
+    const reveal = within(screen.getByRole('region', { name: 'The answer' }));
+    expect(reveal.getByText('WEAR')).toBeInTheDocument();
+    expect(reveal.getByText('W + 👂 EAR = WEAR.')).toBeInTheDocument();
+    expect(reveal.getByText('Your ears help you balance.')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'XP this round' })).toBeInTheDocument();
+    expect(screen.getByText("Level up! You're level 2")).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Next round' }));
     expect(screen.getByText('Complete Sentence')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'The answer' })).not.toBeInTheDocument();
   });
 
-  it('shows a hint for every tile in the bank', async () => {
+  it('asks a signed-out player to sign up instead of showing XP', async () => {
     const user = userEvent.setup();
-    renderGame(<SoloGame />);
+    renderGame(fakeApi({ xp: GUEST_XP }));
+    await screen.findByText('Round 1 of 2');
+
+    await solveRoundOne(user);
+
+    expect(await screen.findByText('Sign up to save your XP')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign up' })).toBeInTheDocument();
+  });
+
+  it('fetches the hint from the server once per round', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi();
+    renderGame(api);
+    await screen.findByText('Round 1 of 2');
+
     await user.click(screen.getByRole('button', { name: 'Hint' }));
-    const hints = within(screen.getByRole('region', { name: 'Hints' }));
-    expect(hints.getAllByRole('listitem')).toHaveLength(6);
-    expect(hints.getByText(/BOX becomes BON/)).toBeInTheDocument();
+    const hint = within(screen.getByRole('region', { name: 'Hint' }));
+    expect(await hint.findByText('👂 is an EAR. W is just a letter.')).toBeInTheDocument();
+    expect(api.hint).toHaveBeenCalledWith('G1', 1);
+
+    await user.click(hint.getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: 'Hint' }));
+    expect(api.hint).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a hint error and retries when the hint is opened again', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi();
+    api.hint.mockRejectedValueOnce(new Error('Too many requests.'));
+    renderGame(api);
+    await screen.findByText('Round 1 of 2');
+
+    await user.click(screen.getByRole('button', { name: 'Hint' }));
+    expect(await screen.findByText(/Too many requests\./)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: 'Hint' }));
+    expect(await screen.findByText('👂 is an EAR. W is just a letter.')).toBeInTheDocument();
+  });
+
+  it('gives up: shows the answer with no points, then moves on', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi();
+    renderGame(api);
+    await screen.findByText('Round 1 of 2');
+
+    await user.click(screen.getByRole('button', { name: 'Give up' }));
+
+    expect(api.giveUp).toHaveBeenCalledWith('G1', 1);
+    expect(await screen.findByText('Answer shown')).toBeInTheDocument();
+    expect(screen.getByText('No points this round.')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'The answer' })).getByText('WEAR')).toBeInTheDocument();
+    expect(screen.getByLabelText('Total score 0')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check Answer' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Next round' }));
+    expect(screen.getByText('Round 2 of 2')).toBeInTheDocument();
+  });
+
+  it('shows check errors and lets the player try again', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi();
+    api.checkFn.mockRejectedValueOnce(new Error('Server unavailable'));
+    renderGame(api);
+    await screen.findByText('Round 1 of 2');
+
+    await solveRoundOne(user);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server unavailable');
+    expect(screen.getByRole('button', { name: 'Check Answer' })).toBeEnabled();
+  });
+
+  it('shows the results with the server maximum, and Play Again starts a new game', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi();
+    renderGame(api);
+    await screen.findByText('Round 1 of 2');
+
+    await solveRoundOne(user);
+    await user.click(await screen.findByRole('button', { name: 'Next round' }));
+    await user.click(bank().getByRole('button', { name: '☀️' }));
+    await user.click(screen.getByRole('button', { name: 'Check Answer' }));
+    await user.click(await screen.findByRole('button', { name: 'See results' }));
+
+    expect(screen.getByText('All rounds complete')).toBeInTheDocument();
+    expect(screen.getByText('out of 120 possible')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Play Again' }));
+    expect(await screen.findByText('Round 1 of 2')).toBeInTheDocument();
+    expect(api.start).toHaveBeenCalledTimes(2);
+    expect(screen.getByLabelText('Total score 0')).toBeInTheDocument();
   });
 
   it('opens and closes the rebus guide', async () => {
     const user = userEvent.setup();
-    renderGame(<SoloGame />);
+    renderGame(fakeApi());
+    await screen.findByText('Round 1 of 2');
+
     await user.click(screen.getByRole('button', { name: 'How to Read Rebus Clues' }));
     expect(screen.getByRole('dialog', { name: 'How to Read Rebus Clues' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('uses the injected check function and shows its errors', async () => {
-    const user = userEvent.setup();
-    const check = vi.fn().mockRejectedValue(new Error('Server unavailable'));
-    renderGame(<SoloGame check={check} />);
-    await user.click(bank().getByRole('button', { name: 'R' }));
-    await user.click(screen.getByRole('button', { name: 'Check Answer' }));
-    expect(check).toHaveBeenCalledWith('r01', ['t1']);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Server unavailable');
-  });
-
-  it('shows the results screen after the last round and can restart', async () => {
-    const user = userEvent.setup();
-    const rounds = [
-      { id: 'x', mode: 'word', category: 'Test', tiles: [{ id: 't1', type: 'letter', display: 'A', hint: 'A' }] },
-    ];
-    const check = vi.fn().mockResolvedValue({ correct: true, points: 60, answer: 'A' });
-    renderGame(<SoloGame rounds={rounds} check={check} />);
-    await user.click(screen.getByRole('button', { name: 'A' }));
-    await user.click(screen.getByRole('button', { name: 'Check Answer' }));
-    await user.click(await screen.findByRole('button', { name: 'See results' }));
-    expect(screen.getByText('All rounds complete')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Play Again' }));
-    expect(screen.getByLabelText('Total score 0')).toBeInTheDocument();
-  });
-  it('plays against the server check: server points and score win', async () => {
-    const user = userEvent.setup();
-    const fetchImpl = jsonResponse(200, { data: { round: 1, correct: true, points: 84, score: 312 } });
-    const check = createServerCheck('ROOM1', { baseUrl: 'https://api.test', token: 't', fetchImpl });
-    renderGame(<SoloGame check={check} />);
-
-    await user.click(bank().getByRole('button', { name: 'R' }));
-    await user.click(screen.getByRole('button', { name: 'Check Answer' }));
-
-    expect(await screen.findByText('Correct! +84')).toBeInTheDocument();
-    expect(screen.getByLabelText('Total score 312')).toBeInTheDocument();
-    expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual({ tile_ids: ['t1'] });
-  });
-
-  it('shows server rule errors and lets the player keep going', async () => {
-    const user = userEvent.setup();
-    const fetchImpl = jsonResponse(422, { message: 'This round is closed.' });
-    const check = createServerCheck('ROOM1', { baseUrl: 'https://api.test', token: 't', fetchImpl });
-    renderGame(<SoloGame check={check} />);
-
-    await user.click(bank().getByRole('button', { name: 'R' }));
-    await user.click(screen.getByRole('button', { name: 'Check Answer' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('This round is closed.');
-    expect(screen.getByRole('button', { name: 'Check Answer' })).toBeEnabled();
-  });
-
   it('plays the wrong and correct sounds, and the round music while playing', async () => {
     const user = userEvent.setup();
     const play = vi.spyOn(sound, 'play');
     const music = vi.spyOn(sound, 'setMusic');
-    renderGame(<SoloGame />);
+    renderGame(fakeApi());
+    await screen.findByText('Round 1 of 2');
     expect(music).toHaveBeenLastCalledWith('round');
 
-    await user.click(bank().getByRole('button', { name: 'R' }));
+    await user.click(bank().getByRole('button', { name: 'S' }));
     await user.click(screen.getByRole('button', { name: 'Check Answer' }));
     await screen.findByText('Not quite. Try again.');
     expect(play).toHaveBeenCalledWith('wrong');
     expect(play).not.toHaveBeenCalledWith('correct');
 
     await user.click(screen.getByRole('button', { name: 'Clear' }));
-    for (const name of ['R', 'I', 'B', '📦 swap X for N']) {
-      await user.click(bank().getByRole('button', { name }));
-    }
-    await user.click(screen.getByRole('button', { name: 'Check Answer' }));
+    await solveRoundOne(user);
     await screen.findByText('Correct! +60');
     expect(play).toHaveBeenCalledWith('correct');
     play.mockRestore();

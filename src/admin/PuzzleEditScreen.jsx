@@ -257,7 +257,7 @@ export default function PuzzleEditScreen() {
           max={LIMITS.explanation}
           counter
           error={err('explanation')}
-          placeholder="🐱 is a CAT. Swap the T for a B: CAT becomes CAB."
+          placeholder="🌽 is CORN. Swap the C for an H: CORN becomes HORN."
         />
         <TextField
           id="pz-funfact"

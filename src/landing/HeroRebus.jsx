@@ -1,10 +1,11 @@
 import { useDemo } from './useDemo';
 
 // Each example: picture tiles that add up to a word. A caption is a rebus rule.
+// None of them is a puzzle in the game, so no answer ships in the app.
 const EXAMPLES = [
   { tiles: [{ face: '🐝' }, { face: '🍃' }], answer: 'BELIEF', say: 'A bee plus a leaf reads BELIEF.' },
-  { tiles: [{ face: '⭐' }, { face: '🐟' }], answer: 'STARFISH', say: 'A star plus a fish reads STARFISH.' },
-  { tiles: [{ face: '🐻', caption: 'B=W' }], answer: 'WEAR', say: 'A bear with B swapped for W reads WEAR.' },
+  { tiles: [{ face: '🔥' }, { face: '🪰' }], answer: 'FIREFLY', say: 'A fire plus a fly reads FIREFLY.' },
+  { tiles: [{ face: '🌽', caption: 'C=H' }], answer: 'HORN', say: 'Corn with C swapped for H reads HORN.' },
 ];
 
 // Frames: blank, first tile, plus, second tile, equals, answer (held).

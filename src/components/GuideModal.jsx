@@ -28,7 +28,7 @@ export default function GuideModal({ open, onClose }) {
             <strong>Read left to right.</strong> Say each tile out loud and join them up.
           </li>
           <li>
-            <strong>Emoji = its everyday name.</strong> 📦 is BOX, 👂 is EAR.
+            <strong>Emoji = its everyday name.</strong> 📦 is BOX, 🌽 is CORN.
           </li>
           <li>
             <strong>Letter swap.</strong> A caption like <code>X=N</code> means replace X with N. 📦 with X=N

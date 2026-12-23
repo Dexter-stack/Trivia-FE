@@ -30,16 +30,16 @@ Kahoot-style multiplayer Rebus & Sentence Builder trivia game. Hosts log in; pla
 4. Rebus rules on object tiles:
    - Letter swap: a caption under the tile like `X=N` means take the object's word and replace X with N (BOX with X=N becomes BON).
    - Letter drop: one apostrophe before a tile drops the first letter ('EAR gives AR). One apostrophe after drops the last letter; two after drop the last two (WEB'' gives W).
-5. Buttons: Check Answer, Hint (explains every emoji and symbol), Clear, "How to Read Rebus Clues" guide modal.
+5. Buttons: Check Answer, Hint (the server's hint: explains the pictures and symbols, never the answer), Give up (single-player: shows the answer, no points), Clear, "How to Read Rebus Clues" guide modal.
 6. Scoring: +60 per solved round; in multiplayer add a speed bonus (server-calculated).
    XP (accounts only, separate from points, all server-calculated): shown after each round and game with its breakdown (correct answer, speed bonus, streak, finishing the game), the level, a progress bar (`xp_into_level / xp_for_next_level`) and "Level up!". Guests earn none and see the server's "Sign up to save your XP".
 7. Sound (`src/sound/sound.js`, Web Audio, see `docs/SOUNDS.md`): effects for clicks, joins, the last-5-seconds ticks, round start, correct, wrong, streaks, time up, the scoreboard reveal, the podium fanfare and level up, plus a soft lobby loop and a faster round loop that crossfade. Every sound is synthesized unless `public/sounds/manifest.json` lists a file for it. Nothing plays before the first tap or key press; at most 4 effects at once; audio pauses in hidden tabs. Mute and the music and effects volumes are saved in localStorage (music defaults low).
 8. Style: indigo background with light lavender cards and colourful chunky buttons (Lilita One headings, Nunito body text), bracketed title `[ REBUS PUZZLE GAME ]`, total score with a star, category line, large emojis with small rule captions. Respect reduced motion: animations are skipped for users who ask for it.
 
-## Round data (single-player mode and local dev)
-JSON file, at least 12 varied rounds mixing pure rebus words (RIBBON, WEAR, ACTOR) and mixed emoji/number/word sentences (Once in a blue moon, Earth takes 365 days to orbit the Sun., Water is made of 2 H atoms and 1 O atom.).
-Round shape: `{ id, mode: "word"|"sentence", category, tiles: [{ id, type, display, rule?, hint }], solution: [tileIds] }`.
-In multiplayer the client must NOT have solutions. It submits its tile order to the server and gets a result back.
+## Round data
+All puzzles live on the server (Trivia-BE `PuzzleSeeder` and the admin editor). The client never has a solution, in any mode: it submits its tile order and gets a result back. There is no local rounds file.
+- Single-player (`/solo`, `src/api/solo.js`): `POST /api/solo` deals a game (tiles and slot counts only); `/check` (via `createSoloCheck`), `/hint` and `/give-up` per round. Signing in is optional; only accounts earn XP. The answer, explanation and fun fact arrive only with a correct check or a give-up, and are shown with `AnswerReveal`.
+- Demos, examples and placeholders in the app (landing page, How to play, guide, admin form) must never use a real puzzle's answer: everything in `dist/assets` is public.
 
 ## Multiplayer screens
 - Landing (`/` for signed-out visitors): hero "Guess the picture. Beat your friends." with "Play now as guest" (→ `/join`) and "Sign up", a looping hero rebus, "How it works" (Join, Race, Score, Win demos), the two game modes, a features strip (unreleased ones marked "Coming soon") and a closing call to action. Demos play only while on screen; with reduced motion they show their finished frame. Don't scale anything that shows an emoji in an animation (Chrome redraws the glyph every frame and blocks the page): slide it instead. Head tags and the share image are in `index.html` and `public/`; `VITE_SITE_URL` makes their links absolute. Keep Lighthouse performance at 90 or more: the game, room, solo, leaderboard and admin screens load lazily, and pusher-js stays out of the first load.

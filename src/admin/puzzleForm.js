@@ -1,10 +1,12 @@
 // The admin puzzle form: server puzzle <-> form state, and the PATCH diff.
 export const TILE_TYPES = ['emoji', 'letter', 'number', 'word'];
 export const HINT_RULES = [
-  { value: 'letter_swap', label: 'Letter swap (B=W)' },
-  { value: 'apostrophe_before', label: "Drop first letter ('EAR)" },
-  { value: 'apostrophe_after', label: "Drop last letter (WEB')" },
-  { value: 'apostrophe_before_two', label: "Drop first two (''TRACTOR)" },
+  // Examples are never real puzzles (this file ships in a public chunk).
+  { value: 'letter_swap', label: 'Letter swap (C=H)' },
+  { value: 'apostrophe_before', label: "Drop first letter ('CORN)" },
+  { value: 'apostrophe_after', label: "Drop last letter (CORN')" },
+  { value: 'apostrophe_before_two', label: "Drop first two (''TRAP)" },
+  { value: 'apostrophe_after_two', label: "Drop last two (CORN'')" },
 ];
 export const LIMITS = {
   category: 40,

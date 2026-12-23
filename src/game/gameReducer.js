@@ -1,5 +1,6 @@
-// Pure state for one single-player game. Shuffling happens outside (see useGame)
-// so this stays deterministic and easy to test.
+// Pure state for one game: single-player, or the player's view of a race round.
+// Shuffling and server calls happen outside (see useGame) so this stays
+// deterministic and easy to test.
 
 export function createInitialState(rounds, bank) {
   return {
@@ -8,16 +9,26 @@ export function createInitialState(rounds, bank) {
     bank, // tile ids in shuffled display order
     answer: [], // tile ids in placed order
     score: 0,
-    status: 'playing', // playing | checking | wrong | correct | error | finished
+    // playing | checking | wrong | correct | error | givingUp | revealed | finished
+    // ("revealed": the player gave up and was shown the answer)
+    status: 'playing',
     solvedAnswer: null,
     lastPoints: 0,
     alreadySolved: false,
     error: null,
     showHint: false,
+    // Server hint for one round: { roundId, status: loading|ready|error, text, error }
+    hint: null,
+    // After a solve or give-up (single-player): the answer to show, and the XP entry.
+    reveal: null,
+    xp: null,
   };
 }
 
-const LOCKED = new Set(['checking', 'correct', 'finished']);
+const LOCKED = new Set(['checking', 'correct', 'finished', 'givingUp', 'revealed']);
+const ROUND_OVER = new Set(['correct', 'revealed']);
+
+const currentId = (state) => state.rounds[state.roundIndex]?.id;
 
 export function gameReducer(state, action) {
   switch (action.type) {
@@ -43,8 +54,7 @@ export function gameReducer(state, action) {
       return { ...state, status: 'checking', error: null };
 
     case 'CHECK_RESULT': {
-      const current = state.rounds[state.roundIndex];
-      if (state.status !== 'checking' || action.roundId !== current.id) return state;
+      if (state.status !== 'checking' || action.roundId !== currentId(state)) return state;
       const { correct, points, answer, score } = action.result;
       // A server-reported total is authoritative; otherwise add up local points.
       const total = typeof score === 'number' ? score : state.score + (correct ? points : 0);
@@ -56,6 +66,8 @@ export function gameReducer(state, action) {
         solvedAnswer: answer,
         lastPoints: points,
         alreadySolved: Boolean(action.result.alreadySolved),
+        reveal: action.result.reveal ?? null,
+        xp: action.result.xp ?? null,
       };
     }
 
@@ -63,8 +75,30 @@ export function gameReducer(state, action) {
       if (state.status !== 'checking') return state;
       return { ...state, status: 'error', error: action.message };
 
+    case 'GIVE_UP_START':
+      if (LOCKED.has(state.status)) return state;
+      return { ...state, status: 'givingUp', error: null };
+
+    case 'GIVE_UP_RESULT': {
+      if (state.status !== 'givingUp' || action.roundId !== currentId(state)) return state;
+      const { score, reveal } = action.result;
+      return {
+        ...state,
+        status: 'revealed',
+        score: typeof score === 'number' ? score : state.score,
+        lastPoints: 0,
+        reveal: reveal ?? null,
+        xp: null,
+        showHint: false,
+      };
+    }
+
+    case 'GIVE_UP_ERROR':
+      if (state.status !== 'givingUp') return state;
+      return { ...state, status: 'error', error: action.message };
+
     case 'NEXT': {
-      if (state.status !== 'correct') return state;
+      if (!ROUND_OVER.has(state.status)) return state;
       const nextIndex = state.roundIndex + 1;
       if (nextIndex >= state.rounds.length) return { ...state, status: 'finished' };
       return {
@@ -75,7 +109,11 @@ export function gameReducer(state, action) {
         status: 'playing',
         solvedAnswer: null,
         lastPoints: 0,
+        alreadySolved: false,
         showHint: false,
+        hint: null,
+        reveal: null,
+        xp: null,
       };
     }
 
@@ -84,6 +122,18 @@ export function gameReducer(state, action) {
 
     case 'TOGGLE_HINT':
       return { ...state, showHint: !state.showHint };
+
+    case 'HINT_START':
+      if (action.roundId !== currentId(state)) return state;
+      return { ...state, hint: { roundId: action.roundId, status: 'loading', text: null, error: null } };
+
+    case 'HINT_RESULT':
+      if (action.roundId !== currentId(state)) return state;
+      return { ...state, hint: { roundId: action.roundId, status: 'ready', text: action.hint.text, error: null } };
+
+    case 'HINT_ERROR':
+      if (action.roundId !== currentId(state)) return state;
+      return { ...state, hint: { roundId: action.roundId, status: 'error', text: null, error: action.message } };
 
     default:
       return state;

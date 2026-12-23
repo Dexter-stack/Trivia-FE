@@ -33,12 +33,12 @@ const STEPS = [
 const MODES = [
   {
     title: 'Rebus',
-    text: 'Read the emoji and their little rules to find one word. 🐻 with B=W turns BEAR into WEAR.',
+    text: 'Read the emoji and their little rules to find one word. 🌽 with C=H turns CORN into HORN.',
     Demo: RebusModeDemo,
   },
   {
     title: 'Sentence Builder',
-    text: 'Put words, numbers and pictures in order to finish a saying or a fact, like “Once in a blue moon”.',
+    text: 'Put words, numbers and pictures in order to finish a saying or a fact, like “Every 🐶 has its day”.',
     Demo: SentenceModeDemo,
   },
 ];
