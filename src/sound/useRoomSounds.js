@@ -15,13 +15,25 @@ const after = (ms, name, then = null) =>
  * Sound for a multiplayer room, driven by its state (roomReducer):
  * music by phase, a pop when a player joins the lobby, the round-start jingle,
  * the scoreboard reveal, streak milestones (this player's consecutive solved
- * rounds) and the podium fanfare. Answer, tick and time-up sounds live in the round view.
+ * rounds), fever starting or heating up, boss rounds and the podium fanfare. Answer, tick and time-up sounds live in the round view.
  */
 export function useRoomSounds(state, meId) {
   const { phase, room, round, intermission } = state;
   useMusic(phase === 'round' ? 'round' : phase === 'lobby' || phase === 'between' ? 'lobby' : null);
 
-  const seen = useRef({ players: null, round: null, waited: false, counted: null, revealed: null, milestone: false, finished: false, streak: 0 });
+  const seen = useRef({
+    players: null,
+    round: null,
+    waited: false,
+    counted: null,
+    revealed: null,
+    milestone: false,
+    heatedUp: false,
+    multiplier: 1,
+    finished: false,
+    streak: 0,
+  });
+  const myFever = state.fevers?.[String(meId)] ?? null;
 
   const playerCount = room?.players.length ?? 0;
   useEffect(() => {
@@ -31,16 +43,17 @@ export function useRoomSounds(state, meId) {
   }, [phase, playerCount]);
 
   const roundNumber = round?.number ?? null;
+  const isBoss = Boolean(round?.isBoss);
   useEffect(() => {
     const s = seen.current;
     if (phase === 'round' && roundNumber != null && roundNumber !== s.round) {
       // Only for a round that starts on screen, not when a reload lands mid-round.
-      if (s.round != null || s.waited) sound.play('roundStart');
+      if (s.round != null || s.waited) sound.play(isBoss ? 'boss' : 'roundStart');
       s.round = roundNumber;
     } else if (['lobby', 'between'].includes(phase)) {
       s.waited = true;
     }
-  }, [phase, roundNumber]);
+  }, [phase, roundNumber, isBoss]);
 
   // Effects may run twice (StrictMode) or re-run on a resync: count the streak once per
   // round, and mark a cue done only when its sound has played.
@@ -52,15 +65,20 @@ export function useRoomSounds(state, meId) {
       const mine = intermission.results.find((r) => r.userId === meId);
       s.streak = mine?.correct ? s.streak + 1 : 0;
       s.milestone = Boolean(mine?.correct) && isMilestone(s.streak);
+      // Fever starts or gets hotter (the server's multiplier went up).
+      const multiplier = myFever?.multiplier ?? 1;
+      s.heatedUp = multiplier > 1 && multiplier > s.multiplier;
+      s.multiplier = multiplier;
     }
     if (s.revealed === intermission.round) return undefined;
     const done = () => {
       s.revealed = intermission.round;
     };
-    const timers = [after(350, 'reveal', s.milestone ? null : done)];
-    if (s.milestone) timers.push(after(1200, 'streak', done));
+    const cue = s.heatedUp ? 'fever' : s.milestone ? 'streak' : null;
+    const timers = [after(350, 'reveal', cue ? null : done)];
+    if (cue) timers.push(after(1200, cue, done));
     return () => timers.forEach(clearTimeout);
-  }, [phase, intermission, meId]);
+  }, [phase, intermission, meId, myFever]);
 
   useEffect(() => {
     const s = seen.current;

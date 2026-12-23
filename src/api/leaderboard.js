@@ -28,8 +28,8 @@ export async function fetchLeaderboard(limit = LEADERBOARD_LIMIT) {
 // 403 code "account_required". Cached for 60 s on the server.
 //   GET /api/leaderboards/weekly | /api/leaderboards/all-time ->
 //   { data: { period: weekly|all_time, timezone, starts_at, resets_at (null for all-time),
-//             entries: [{ rank, user_id, name, xp, level }] (top 50, ties share a rank),
-//             me: { rank | null, user_id, name, xp, level } } }
+//             entries: [{ rank, user_id, name, xp, level, rank_title }] (top 50, ties share a rank),
+//             me: { rank | null, user_id, name, xp, level, rank_title } } }
 // me.rank is null until the caller has XP in that period. level is the overall level.
 export const XP_PERIODS = ['weekly', 'all-time'];
 
@@ -39,6 +39,7 @@ const toXpRow = (e) => ({
   name: e.name,
   xp: Number(e.xp) || 0,
   level: e.level ?? null,
+  rankTitle: typeof e.rank_title === 'string' && e.rank_title ? e.rank_title : null,
 });
 
 export async function fetchXpLeaderboard(period) {

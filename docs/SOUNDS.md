@@ -30,13 +30,15 @@ Files load once, after the first tap or key press.
 | `tick` | Each of the last 5 seconds of a round |
 | `tickHigh` | The last 3 seconds (instead of `tick`) |
 | `roundStart` | A round starts |
+| `boss` | A boss round starts (instead of `roundStart`) |
 | `correct` | Your answer is right |
 | `wrong` | Your answer is wrong |
 | `streak` | 3, 5, 10 (then every 5) rounds solved in a row |
+| `fever` | Fever starts or heats up (the server's multiplier went up), instead of `streak` |
 | `timeUp` | The clock runs out before you solved it |
 | `reveal` | The scoreboard reveal between rounds |
 | `fanfare` | The final podium (and the end of a solo game) |
-| `levelUp` | An XP card shows "Level up!" |
+| `levelUp` | A stars card shows "Level up!" |
 | `music-lobby` | Background loop in the lobby and between rounds |
 | `music-round` | Background loop during rounds (and solo play) |
 
@@ -47,5 +49,10 @@ Files load once, after the first tap or key press.
   and the fanfare), and the same effect is not repeated within 70 ms.
 - Music crossfades over 1.2 s between tracks, stops while muted or at 0 volume,
   and all audio pauses while the tab is hidden.
-- The header's mute button and the sound settings (music and effects volume) are
-  saved in localStorage under `rebus.sound`. Music defaults to 25%.
+- The header's mute button and the sound settings (music and effects volume, and
+  vibration) are saved in localStorage under `rebus.sound`. Music defaults to 25%.
+- Vibration (`HAPTICS` in `src/sound/sound.js`): `correct`, `wrong`, `fever`,
+  `boss`, `timeUp` and `levelUp` also buzz where `navigator.vibrate` exists (Android;
+  iPhones have none, and the setting is hidden there). Off when muted, when turned
+  off in sound settings, and in hidden tabs. It has its own switch, so effects at
+  0% still buzz.

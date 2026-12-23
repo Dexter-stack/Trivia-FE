@@ -83,7 +83,7 @@ describe('header controls', () => {
     expect(panel.getByLabelText('Sound on')).not.toBeChecked();
     fireEvent.change(panel.getByLabelText(/Music/), { target: { value: '50' } });
     fireEvent.change(panel.getByLabelText(/Effects/), { target: { value: '30' } });
-    expect(JSON.parse(localStorage.getItem('rebus.sound'))).toEqual({ muted: true, music: 0.5, effects: 0.3 });
+    expect(JSON.parse(localStorage.getItem('rebus.sound'))).toEqual({ muted: true, music: 0.5, effects: 0.3, vibrate: true });
     expect(panel.getByLabelText(/Music/)).toHaveAttribute('aria-valuetext', '50%');
 
     await user.keyboard('{Escape}');

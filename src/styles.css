@@ -2434,3 +2434,156 @@ a {
   font-size: 0.8rem;
   font-weight: 700;
 }
+
+/* Rank titles (JJC … Oga) beside the level, and the unlock toast. */
+.xp-level__rank {
+  margin-right: auto;
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+.xp-level__next {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  opacity: 0.75;
+}
+.rank-toast {
+  position: fixed;
+  left: 50%;
+  top: 16px;
+  z-index: 50;
+  margin: 0;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-weight: 800;
+  box-shadow: 0 6px 0 var(--yellow-lip);
+  transform: translateX(-50%);
+  animation: rank-toast 4s ease both;
+}
+@keyframes rank-toast {
+  0% { opacity: 0; translate: 0 -24px; }
+  10%, 85% { opacity: 1; translate: 0 0; }
+  100% { opacity: 0; translate: 0 -12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rank-toast { animation: none; }
+}
+
+/* Fever: the timer heats up with fast solves in a row. The glow is a
+   pseudo-element whose opacity pulses (cheap to animate on low-end phones). */
+.fever-timer {
+  position: relative;
+  display: inline-grid;
+  border-radius: 999px;
+}
+.fever-timer::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.fever-timer--1::after {
+  background: radial-gradient(circle, rgba(255, 201, 77, 0.55), transparent 70%);
+}
+.fever-timer--2::after {
+  inset: -10px;
+  background: radial-gradient(circle, rgba(244, 162, 97, 0.85), transparent 70%);
+  animation: fever-pulse 0.9s ease-in-out infinite alternate;
+}
+.fever-timer--3::after {
+  inset: -14px;
+  background: radial-gradient(circle, rgba(242, 96, 111, 0.95), rgba(244, 162, 97, 0.5) 45%, transparent 72%);
+  animation: fever-pulse 0.55s ease-in-out infinite alternate;
+}
+@keyframes fever-pulse {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+.chips-row--fever:empty {
+  display: none;
+}
+.fever-badge {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+.fever-badge--warm {
+  background: rgba(255, 201, 77, 0.2);
+  color: var(--yellow);
+}
+.fever-badge--hot {
+  background: var(--orange);
+  color: var(--ink);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.2);
+}
+.fever-badge--3 {
+  background: var(--pink);
+  color: var(--on-dark);
+}
+
+/* Boss rounds. */
+.boss-banner {
+  margin: 6px 0 0;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--yellow);
+  font-size: 0.9rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fever-timer::after {
+    animation: none;
+  }
+}
+
+/* Near-miss: the right tiles slide into place for 1.5 s (slide only: never
+   scale emojis in an animation). */
+.near-miss {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(20, 12, 70, 0.55);
+  animation: near-miss-fade 1.5s ease both;
+}
+.near-miss__card {
+  width: min(100%, 460px);
+  text-align: center;
+}
+.near-miss__tiles {
+  justify-content: center;
+}
+.near-miss__tile {
+  display: inline-block;
+  animation: near-miss-slide 0.35s ease-out both;
+  animation-delay: calc(var(--i) * 0.12s);
+}
+@keyframes near-miss-slide {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes near-miss-fade {
+  0%, 85% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .near-miss,
+  .near-miss__tile {
+    animation: none;
+  }
+}

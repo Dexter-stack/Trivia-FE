@@ -71,10 +71,16 @@ describe('sign-up and Google, from a guest session', () => {
 
 describe('XP profile on the user', () => {
   it('normalises user.xp from sign-in and from /api/user', async () => {
-    const xp = { eligible: true, total_xp: 450, level: 3, xp_into_level: 50, xp_for_next_level: 500, message: null };
+    const xp = {
+      eligible: true, total_xp: 450, level: 3, xp_into_level: 50, xp_for_next_level: 500,
+      rank_title: 'Learner', next_rank: { title: 'Sharp', level: 6, xp: 2500 }, message: null,
+    };
     vi.stubGlobal('fetch', jsonResponse(200, { data: { token: '1|abc', user: { id: 7, name: 'Ann', xp } } }));
     const { user } = await login('a@b.c', 'pw');
-    expect(user.xp).toEqual({ eligible: true, total: 450, level: 3, into: 50, forNext: 500, message: null });
+    expect(user.xp).toEqual({
+      eligible: true, total: 450, level: 3, into: 50, forNext: 500,
+      rankTitle: 'Learner', nextRank: { title: 'Sharp', level: 6, xp: 2500 }, message: null,
+    });
 
     vi.stubGlobal('fetch', jsonResponse(200, { id: 7, name: 'Ann', xp_total: 450, xp: { ...xp, total_xp: 460, xp_into_level: 60 } }));
     expect((await fetchMe('tok')).xp).toMatchObject({ total: 460, into: 60, level: 3 });

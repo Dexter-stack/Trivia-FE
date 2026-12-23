@@ -10,13 +10,15 @@ const PARTS = [
   ['speed', 'Speed bonus'],
   ['streak', 'Streak'],
   ['finished', 'Finished the game'],
+  ['fever', '🔥 Fever'],
+  ['boss', '👹 Boss round'],
 ];
 
 /**
  * The level bar, filling from `from` to `to` (0..1) once shown.
  * With reduced motion it is drawn at `to` straight away.
  */
-export function LevelBar({ level, into, forNext, from = null, label }) {
+export function LevelBar({ level, into, forNext, from = null, label, rankTitle = null, nextRank = null }) {
   const to = levelProgress({ into, forNext }) ?? 0;
   const [shown, setShown] = useState(() => (prefersReducedMotion() || from == null ? to : from));
 
@@ -30,9 +32,10 @@ export function LevelBar({ level, into, forNext, from = null, label }) {
     <div className="xp-level">
       <div className="xp-level__row">
         <span className="xp-level__badge">Level {level}</span>
+        {rankTitle && <span className="xp-level__rank">{rankTitle}</span>}
         {forNext != null && into != null && (
           <span className="xp-level__left">
-            {fmt(into)} / {fmt(forNext)} XP
+            {fmt(into)} / {fmt(forNext)} ⭐
           </span>
         )}
       </div>
@@ -46,7 +49,27 @@ export function LevelBar({ level, into, forNext, from = null, label }) {
       >
         <span className="xp-bar__fill" style={{ transform: `scaleX(${shown})` }} />
       </div>
+      {nextRank && (
+        <p className="xp-level__next">
+          {nextRank.title} at level {nextRank.level}
+        </p>
+      )}
     </div>
+  );
+}
+
+/** "New rank: Sharp!", popping in over the card, then fading after a few seconds. */
+export function RankToast({ title }) {
+  const [shown, setShown] = useState(true);
+  useEffect(() => {
+    const id = setTimeout(() => setShown(false), 4000);
+    return () => clearTimeout(id);
+  }, []);
+  if (!shown) return null;
+  return (
+    <p className="rank-toast" role="status">
+      <span aria-hidden="true">🏅 </span>New rank: <b>{title}</b>!
+    </p>
   );
 }
 
@@ -58,7 +81,7 @@ export default function XpCard({ entry, scope = 'round', from = null }) {
   if (!entry) return null;
   if (!entry.eligible) {
     return (
-      <section className="card xp-card xp-card--guest" aria-label="XP">
+      <section className="card xp-card xp-card--guest" aria-label="Stars">
         <p className="xp-card__guest">
           <span aria-hidden="true">⭐ </span>
           {entry.message ?? GUEST_XP_PROMPT}
@@ -81,10 +104,11 @@ function EarnedXp({ entry, scope }) {
   const before = entry.levelUp || entry.into == null || !entry.forNext ? 0 : Math.max(0, entry.into - entry.earned) / entry.forNext;
 
   return (
-    <section className="card xp-card" aria-label={scope === 'game' ? 'XP this game' : 'XP this round'}>
+    <section className="card xp-card" aria-label={scope === 'game' ? 'Stars this game' : 'Stars this round'}>
       <div className="xp-card__head">
         <p className="xp-card__earned">
-          <span className="sr-only">You earned </span>+{fmt(earned)} XP
+          <span className="sr-only">You earned </span>+{fmt(earned)} <span aria-hidden="true">⭐</span>
+          <span className="sr-only"> stars</span>
         </p>
         <span className="xp-card__scope">{scope === 'game' ? 'this game' : 'this round'}</span>
       </div>
@@ -97,17 +121,25 @@ function EarnedXp({ entry, scope }) {
           ))}
         </ul>
       ) : (
-        entry.earned === 0 && <p className="xp-card__none">No XP this time. Solve the next one!</p>
+        entry.earned === 0 && <p className="xp-card__none">No stars this time. Solve the next one!</p>
       )}
       {entry.levelUp && (
         <p className="xp-card__levelup" role="status">
           Level up! You&apos;re level {entry.level}
         </p>
       )}
+      {entry.rankUp && entry.rankTitle && <RankToast title={entry.rankTitle} />}
       {entry.level != null && (
-        <LevelBar level={entry.level} into={entry.into} forNext={entry.forNext} from={before} />
+        <LevelBar
+          level={entry.level}
+          into={entry.into}
+          forNext={entry.forNext}
+          from={before}
+          rankTitle={entry.rankTitle}
+          nextRank={entry.nextRank}
+        />
       )}
-      {/* e.g. friendly rooms: "Friendly game: up to 100 XP a day, for your level only, not the boards." */}
+      {/* e.g. friendly rooms: "Friendly game: up to 100 stars a day, for your level only, not the boards." */}
       {entry.message && <p className="xp-card__note">{entry.message}</p>}
     </section>
   );

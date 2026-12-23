@@ -20,30 +20,52 @@ describe('XP adapters', () => {
       userId: 1,
       eligible: true,
       earned: 135,
-      breakdown: { correct: 100, speed: 25, streak: 10, finished: 0 },
+      breakdown: { correct: 100, speed: 25, streak: 10, finished: 0, fever: 0, boss: 0 },
       total: 535,
       level: 3,
       into: 135,
       forNext: 500,
       levelUp: true,
+      rankTitle: null,
+      nextRank: null,
+      rankUp: false,
+      fever: null,
       message: null,
+    });
+    expect(
+      toXpEntry({
+        ...entry,
+        breakdown: { ...entry.breakdown, fever_bonus: 20, boss_bonus: 135 },
+        rank_title: 'Learner',
+        next_rank: { title: 'Sharp', level: 6, xp: 2500 },
+        rank_up: true,
+        fever: { fast_streak: 3, multiplier: 2 },
+      }),
+    ).toMatchObject({
+      breakdown: { fever: 20, boss: 135 },
+      rankTitle: 'Learner',
+      nextRank: { title: 'Sharp', level: 6, xp: 2500 },
+      rankUp: true,
+      fever: { fastStreak: 3, multiplier: 2 },
     });
     expect(toXpEntry(guestXpEntry(12))).toMatchObject({
       eligible: false,
       earned: 0,
       breakdown: null,
       level: null,
-      message: 'Sign up to save your XP',
+      message: 'Sign up to save your stars',
     });
     expect(toXpList(undefined)).toBeNull();
   });
 
   it('maps profiles, and turns an entry into a profile for Home', () => {
     expect(toXpProfile({ eligible: true, total_xp: 99, level: 1, xp_into_level: 99, xp_for_next_level: 100, message: null })).toEqual({
-      eligible: true, total: 99, level: 1, into: 99, forNext: 100, message: null,
+      eligible: true, total: 99, level: 1, into: 99, forNext: 100, rankTitle: null, nextRank: null, message: null,
     });
     expect(toXpProfile(undefined)).toBeNull();
-    expect(profileFromEntry(toXpEntry(entry))).toEqual({ eligible: true, total: 535, level: 3, into: 135, forNext: 500, message: null });
+    expect(profileFromEntry(toXpEntry(entry))).toEqual({
+      eligible: true, total: 535, level: 3, into: 135, forNext: 500, rankTitle: null, nextRank: null, message: null,
+    });
     expect(profileFromEntry(toXpEntry(guestXpEntry(12)))).toBeNull();
   });
 

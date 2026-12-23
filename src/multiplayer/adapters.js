@@ -5,7 +5,7 @@
 // RoomPlayerResource). Broadcast payloads are not built on the backend yet;
 // EVENT_ADAPTERS below documents what the client expects for each event.
 
-import { toXpList, toXpProfile } from '../xp/xp';
+import { toXpList, toXpProfile, toFever } from '../xp/xp';
 
 const MODES = { target_word: 'word', complete_sentence: 'sentence' };
 const unwrap = (x) => (x && typeof x === 'object' && 'data' in x ? x.data : x);
@@ -41,6 +41,8 @@ export function toRound(round, receivedAt = Date.now()) {
   return {
     id: `round-${r.number}`,
     number: Number(r.number),
+    // Boss round: shorter (endsAt already says so) and double stars.
+    isBoss: r.is_boss === true,
     mode: MODES[r.puzzle.mode] ?? 'word',
     category: r.puzzle.category,
     prompt: r.puzzle.prompt ?? null,
@@ -140,6 +142,8 @@ export function toRoomState(body, receivedAt = Date.now()) {
     xp: phase === 'between' && round ? xpFor(s.xp, round.number) : phase === 'finished' ? xpFor(s.xp, 'match') : null,
     // This viewer's XP profile (guests: not eligible, with the sign-up message).
     myXp: toXpProfile(me.xp),
+    // This player's fast solves in a row (fever), as of the last round that ended.
+    myFever: toFever(me.fever),
     // The admin host watches without playing (is_player false); older servers had no is_player.
     viewer: { isHost: Boolean(me.is_host), isPlayer: me.is_player ?? true },
     // What this player did in the current (or just-ended) round.

@@ -84,6 +84,19 @@ export const SYNTH = {
     tone(ctx, out, { freq: 160, endFreq: 100, at: t + 0.12, dur: 0.25, type: 'square', gain: 0.05 });
     return 0.4;
   },
+  // Fever starts: a rising whoosh under a fast climb.
+  fever: (ctx, out, t) => {
+    noise(ctx, out, { at: t, dur: 0.45, gain: 0.08, freq: 600, endFreq: 5000, filter: 'bandpass' });
+    const end = arpeggio(ctx, out, t + 0.05, [72, 79, 84, 88, 91], { step: 0.05, dur: 0.18, type: 'square', gain: 0.07 });
+    return Math.max(end, 0.5);
+  },
+  // A boss round: two low, heavy hits and a rising note.
+  boss: (ctx, out, t) => {
+    tone(ctx, out, { freq: hz(43), at: t, dur: 0.3, type: 'sawtooth', gain: 0.18 });
+    tone(ctx, out, { freq: hz(43), at: t + 0.22, dur: 0.3, type: 'sawtooth', gain: 0.18 });
+    tone(ctx, out, { freq: hz(55), endFreq: hz(67), at: t + 0.45, dur: 0.4, type: 'triangle', gain: 0.2 });
+    return 0.9;
+  },
   streak: (ctx, out, t) => {
     const end = arpeggio(ctx, out, t, [79, 83, 86, 91], { step: 0.06, dur: 0.2, type: 'sine', gain: 0.2 });
     noise(ctx, out, { at: t + 0.2, dur: 0.3, gain: 0.05, freq: 7000, filter: 'highpass' });

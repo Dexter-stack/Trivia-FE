@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { useRoom } from '../multiplayer/useRoom';
+import { feverOf } from '../multiplayer/roomReducer';
 import ConnectionBanner from '../multiplayer/ConnectionBanner';
 import Lobby from '../multiplayer/Lobby';
 import HostLobby from '../multiplayer/HostLobby';
@@ -11,6 +12,8 @@ import RoundResults from '../multiplayer/RoundResults';
 import Results from '../multiplayer/Results';
 import { forgetRoom, rememberRoom } from '../multiplayer/lastRoom';
 import { profileFromEntry } from '../xp/xp';
+import NearMiss, { solutionTiles } from '../game/NearMiss';
+import { withColors } from '../ui/look';
 import { useRoomSounds } from '../sound/useRoomSounds';
 import { howTo } from '../howto/howtoStore';
 
@@ -64,6 +67,19 @@ export default function RoomScreen() {
   }, [myXp, state.myXp, setXp]);
 
   const onScore = useCallback((score) => setMyScore(meId, score), [meId, setMyScore]);
+
+  // Near-miss: when a round ends on screen and this player didn't solve it, the
+  // right tiles slide into place for 1.5 s over the results.
+  const [nearMiss, setNearMiss] = useState(null); // round number
+  const lastPhase = useRef(phase);
+  useEffect(() => {
+    const was = lastPhase.current;
+    lastPhase.current = phase;
+    if (was !== 'round' || phase !== 'between' || hostOnly || !isPlaying || !state.answer) return;
+    const mine = state.intermission?.results.find((r) => String(r.userId) === String(meId));
+    if (!mine?.correct) setNearMiss(state.intermission.round);
+  }, [phase, hostOnly, isPlaying, state.answer, state.intermission, meId]);
+  const endNearMiss = useCallback(() => setNearMiss(null), []);
 
   const onLeave = async () => {
     if (leaving) return;
@@ -178,6 +194,17 @@ export default function RoomScreen() {
           onScore={onScore}
           onLeave={onLeave}
           solvedEarlier={state.me?.round === round.number && state.me.solved ? { points: state.me.points } : null}
+          fever={feverOf(state, meId)}
+        />
+      )}
+
+      {phase === 'between' && nearMiss != null && nearMiss === round?.number && (
+        <NearMiss
+          key={nearMiss}
+          tiles={solutionTiles(withColors(round.tiles), state.answer?.tileIds)}
+          mode={round.mode}
+          title="Time's up! The answer was"
+          onDone={endNearMiss}
         />
       )}
 

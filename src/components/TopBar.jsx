@@ -69,6 +69,12 @@ function SoundSettings({ id, onClose, returnFocusTo }) {
           onKeyUp={() => sound.play('click')}
         />
       </label>
+      {sound.canVibrate && (
+        <label className="sound-panel__check">
+          <input type="checkbox" checked={settings.vibrate} onChange={(e) => sound.setVibrate(e.target.checked)} />
+          Vibration
+        </label>
+      )}
       <button
         type="button"
         className="btn btn--small btn--block"

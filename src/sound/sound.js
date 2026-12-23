@@ -19,6 +19,8 @@ export const EFFECTS = [
   'correct',
   'wrong',
   'streak',
+  'fever',
+  'boss',
   'timeUp',
   'reveal',
   'fanfare',
@@ -27,10 +29,26 @@ export const EFFECTS = [
 export const TRACKS = ['lobby', 'round'];
 
 const STORAGE_KEY = 'rebus.sound';
-export const DEFAULT_SETTINGS = { muted: false, music: 0.25, effects: 0.8 };
+export const DEFAULT_SETTINGS = { muted: false, music: 0.25, effects: 0.8, vibrate: true };
+
+// Vibration patterns (ms) for some effects, where the phone supports it (Android;
+// iPhones ignore navigator.vibrate). Off when muted or when the player turns it off.
+export const HAPTICS = {
+  correct: [30],
+  wrong: [40, 60, 40],
+  fever: [60, 40, 60, 40, 90],
+  boss: [140],
+  timeUp: [200],
+  levelUp: [50, 50, 50],
+};
+
+function defaultVibrate() {
+  if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return null;
+  return (pattern) => navigator.vibrate(pattern);
+}
 const MAX_EFFECTS = 4; // effects playing at once; more would turn into noise
 const MIN_GAP_MS = 70; // the same effect again within this is dropped
-const IMPORTANT = new Set(['correct', 'wrong', 'timeUp', 'fanfare', 'levelUp', 'roundStart', 'streak']);
+const IMPORTANT = new Set(['correct', 'wrong', 'timeUp', 'fanfare', 'levelUp', 'roundStart', 'streak', 'fever', 'boss']);
 const FADE_S = 1.2;
 
 const clamp01 = (v, fallback) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(1, Number(v))) : fallback);
@@ -43,6 +61,7 @@ function loadSettings() {
       muted: Boolean(saved.muted),
       music: clamp01(saved.music, DEFAULT_SETTINGS.music),
       effects: clamp01(saved.effects, DEFAULT_SETTINGS.effects),
+      vibrate: saved.vibrate !== false,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -54,7 +73,12 @@ function audioContextClass() {
   return window.AudioContext ?? window.webkitAudioContext ?? null;
 }
 
-export function createSoundManager({ AudioContextClass = audioContextClass(), fetchImpl = globalThis.fetch, base = '/sounds/' } = {}) {
+export function createSoundManager({
+  AudioContextClass = audioContextClass(),
+  fetchImpl = globalThis.fetch,
+  base = '/sounds/',
+  vibrateImpl = defaultVibrate(),
+} = {}) {
   let settings = loadSettings();
   const listeners = new Set();
 
@@ -141,7 +165,18 @@ export function createSoundManager({ AudioContextClass = audioContextClass(), fe
     syncMusic();
   }
 
+  function buzz(name) {
+    if (!vibrateImpl || !unlocked || settings.muted || !settings.vibrate || !HAPTICS[name]) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    try {
+      vibrateImpl(HAPTICS[name]);
+    } catch {
+      // Some browsers throw when vibration is blocked: it's only a nicety.
+    }
+  }
+
   function play(name) {
+    buzz(name);
     if (!unlocked || !ctx || settings.muted || settings.effects === 0) return false;
     if (ctx.state !== 'running' && ctx.state !== undefined) return false;
     const nowMs = ctx.currentTime * 1000;
@@ -276,6 +311,8 @@ export function createSoundManager({ AudioContextClass = audioContextClass(), fe
     toggleMuted: () => update({ muted: !settings.muted }),
     setMusicVolume: (v) => update({ music: clamp01(v, settings.music) }),
     setEffectsVolume: (v) => update({ effects: clamp01(v, settings.effects) }),
+    setVibrate: (on) => update({ vibrate: Boolean(on) }),
+    canVibrate: Boolean(vibrateImpl),
     // For tests and diagnostics.
     debug: () => ({ unlocked, track: current?.name ?? null, wantedTrack, active: active.length, loading }),
   };
