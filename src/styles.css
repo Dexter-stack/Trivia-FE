@@ -2296,3 +2296,141 @@ a {
   display: flex;
   gap: 4px;
 }
+
+/* Category picker (solo and Host a match): a card per category, plus Mix. */
+.cat-picker {
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.cat-picker legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--on-dark-soft);
+}
+.cat-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+.cat-card {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--panel-2);
+  color: var(--on-dark);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.cat-card__title {
+  font-family: var(--display);
+  font-size: 1.05rem;
+  line-height: 1.15;
+}
+.cat-card__detail {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--on-dark-soft);
+}
+.cat-card--on {
+  background: var(--lav);
+  color: var(--ink);
+}
+.cat-card--on .cat-card__detail {
+  color: var(--ink-soft);
+}
+.cat-card:has(input:focus-visible) {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+.cat-card--soon {
+  cursor: not-allowed;
+  opacity: 0.6;
+  box-shadow: none;
+}
+.cat-card__soon {
+  justify-self: start;
+  margin-top: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+.cat-picker__note {
+  margin: 8px 2px 0;
+  color: var(--on-dark-soft);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.difficulty__option:has(input:disabled) {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Host a match: room name, and the live ranked / friendly note. */
+.room-name {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+.ranked-note {
+  margin: 0 0 12px;
+  color: var(--on-dark-soft);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+.ranked-note--friendly,
+.friendly-badge {
+  justify-self: start;
+  width: fit-content;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+.friendly-badge {
+  margin: 6px 0 0;
+}
+.friendly-badge--center {
+  margin: 8px auto 0;
+}
+
+/* Lobby: the host's room settings. */
+.room-settings {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 8px;
+}
+.room-settings__name {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.2rem;
+}
+.room-settings__line {
+  margin: 0;
+  font-weight: 800;
+}
+.room-settings--dark {
+  color: var(--on-dark);
+}
+.room-settings--dark .room-settings__line {
+  color: var(--on-dark-soft);
+}
+.stage__meta .room-settings__name,
+.stage__meta .room-settings__line {
+  font-size: inherit;
+}
+.xp-card__note {
+  margin: 8px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 700;
+}

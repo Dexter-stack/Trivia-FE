@@ -200,7 +200,7 @@ export default function RoomScreen() {
           meId={meId}
           winnerIds={state.winnerIds}
           roundsTotal={room.roundsTotal}
-          difficulty={room.difficulty}
+          room={room}
           canHost={canHost}
           guestFrom={user?.is_guest ? `/room/${code}` : null}
           xp={state.xp?.scope === 'match' ? myXp : null}

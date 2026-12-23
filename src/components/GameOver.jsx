@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { fmt } from '../ui/look';
 
-export default function GameOver({ score, maxScore, onRestart }) {
+export default function GameOver({ score, maxScore, onRestart, onPickCategory = null }) {
   return (
     <>
       <p className="brand">[ REBUS PUZZLE GAME ]</p>
@@ -19,6 +19,11 @@ export default function GameOver({ score, maxScore, onRestart }) {
       <button type="button" className="btn btn--green btn--big btn--block" onClick={onRestart}>
         Play Again
       </button>
+      {onPickCategory && (
+        <button type="button" className="btn btn--panel btn--block" onClick={onPickCategory}>
+          Pick another category
+        </button>
+      )}
       <Link className="btn btn--block" to="/">
         Back to Home
       </Link>

@@ -4,7 +4,7 @@ import QrCode from '../components/QrCode';
 import { inviteUrl } from './share';
 import { POINTS_PER_ROUND } from '../game/scoring';
 import LobbyHowTo from '../howto/LobbyHowTo';
-
+import RoomSettingsInfo from './RoomSettingsInfo';
 
 function HostNotice({ notice, meId }) {
   if (!notice) return null;
@@ -103,9 +103,8 @@ export default function Lobby({ room, meId, online, notice = null, onStart, onLe
       <div className="grow" />
 
       <div className="actionbar">
+        <RoomSettingsInfo room={room} className="room-settings room-settings--dark" />
         <p className="match-info">
-          {room.roundsTotal && <span>{room.roundsTotal} {room.roundsTotal === 1 ? 'round' : 'rounds'}</span>}
-          {room.roundSeconds && <span>{room.roundSeconds} sec each</span>}
           <span>+{POINTS_PER_ROUND} per solve</span>
         </p>
         {error && (

@@ -11,6 +11,8 @@ import { HOST_ID, events, guestXpEntry, host, player, serverRoom, serverRound, s
 import { jsonResponse } from '../test/fakeFetch';
 import * as authApi from '../api/auth';
 import * as roomsApi from '../api/rooms';
+import * as categoriesApi from '../api/categories';
+import { resetCategoriesCache } from '../categories/useCategories';
 
 vi.mock('../api/auth', () => ({ login: vi.fn(), fetchMe: vi.fn(), logout: vi.fn() }));
 vi.mock('../api/rooms', () => ({
@@ -21,6 +23,17 @@ vi.mock('../api/rooms', () => ({
   leaveRoom: vi.fn(),
   joinAsGuest: vi.fn(),
 }));
+
+vi.mock('../api/categories', () => ({ fetchCategories: vi.fn() }));
+
+const CATEGORIES = {
+  categories: [
+    { name: 'Food', puzzles: 8, beginner: 5, standard: 3, playable: false },
+    { name: 'Football', puzzles: 20, beginner: 6, standard: 14, playable: true },
+  ],
+  mix: { puzzles: 28, beginner: 16, standard: 12 },
+  minPuzzles: 15,
+};
 
 let echo;
 let echoError = null;
@@ -55,6 +68,8 @@ function signIn(me = { id: 1, name: 'Ann' }) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetCategoriesCache();
+  categoriesApi.fetchCategories.mockResolvedValue(CATEGORIES);
   echo = createFakeEcho();
   echoError = null;
   vi.stubEnv('VITE_API_URL', 'https://api.test');
@@ -67,65 +82,86 @@ afterEach(() => {
 });
 
 describe('home', () => {
-  it('admins create a room with a chosen number of rounds and host it without joining', async () => {
+  it('admins create a room with the default settings and host it without joining', async () => {
     const user = userEvent.setup();
     signIn(host);
-    const raw = serverRoom({ players: [], rounds_total: 12 });
+    const raw = serverRoom({ players: [] });
     roomsApi.createRoom.mockResolvedValue(toRoom(raw));
     mockHostedRoom(raw);
     renderApp('/');
 
-    expect(await screen.findByLabelText('Rounds')).toHaveValue(10);
-    await user.click(screen.getByRole('button', { name: 'More rounds' }));
-    await user.click(screen.getByRole('button', { name: 'More rounds' }));
+    expect(await screen.findByRole('radio', { name: '10 rounds' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: '30 sec' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /^Mix\s?Every category/ })).toBeChecked();
+    expect(screen.getByText('Ranked game: counts for the boards')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Create room' }));
-    expect(roomsApi.createRoom).toHaveBeenCalledWith(12, 'beginner', false); // admins run the game without playing
+    expect(roomsApi.createRoom).toHaveBeenCalledWith({
+      category: null, difficulty: 'beginner', rounds: 10, seconds: 30, name: undefined, play: false, // admins run the game without playing
+    });
 
     expect(await screen.findByLabelText('Game PIN A B C 2 3 4')).toBeInTheDocument();
     expect(screen.getByText("You're hosting")).toBeInTheDocument();
     expect(screen.getByText('No players yet. Share the PIN above.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start Game' })).toBeDisabled();
+    expect(screen.queryByText("Friendly game: doesn't count for boards")).not.toBeInTheDocument();
     expect(roomsApi.joinRoom).not.toHaveBeenCalled();
   });
 
-  it("shows the server's rounds limit", async () => {
+  it('hosts a friendly 5-round Football room with 45 second rounds', async () => {
     const user = userEvent.setup();
     signIn(host);
-    const msg = 'There are only 18 puzzles at this difficulty, so a match can have at most 18 rounds.';
-    roomsApi.createRoom.mockRejectedValue(new ApiError(msg, 422, { rounds: [msg] }));
+    const raw = serverRoom({ players: [], category: 'Football', difficulty: 'mixed', rounds_total: 5, round_seconds: 45, name: 'Office', is_ranked: false });
+    roomsApi.createRoom.mockResolvedValue(toRoom(raw));
+    mockHostedRoom(raw);
     renderApp('/');
-    await user.click(await screen.findByRole('radio', { name: 'Mixed' }));
-    const input = screen.getByLabelText('Rounds');
-    await user.clear(input);
-    await user.type(input, '20');
+
+    await user.click(await screen.findByRole('radio', { name: /Football/ }));
+    // A category plays all of its puzzles: no difficulty to pick
+    expect(screen.queryByRole('radio', { name: 'Beginner' })).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Food/ })).toBeDisabled();
+    expect(screen.getByText('Coming soon')).toBeInTheDocument();
+    expect(screen.getByText('Ranked game: counts for the boards')).toBeInTheDocument(); // a category alone stays ranked
+    await user.click(screen.getByRole('radio', { name: '5 rounds' }));
+    await user.click(screen.getByRole('radio', { name: '45 sec' }));
+    expect(screen.getByText("Friendly game: doesn't count for boards")).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Room name (optional)'), 'Office');
     await user.click(screen.getByRole('button', { name: 'Create room' }));
-    expect(roomsApi.createRoom).toHaveBeenCalledWith(20, 'mixed', false);
+    expect(roomsApi.createRoom).toHaveBeenCalledWith({
+      category: 'Football', difficulty: undefined, rounds: 5, seconds: 45, name: 'Office', play: false,
+    });
+
+    // The lobby keeps showing the settings, and the friendly label
+    const settings = await screen.findByLabelText('Room settings');
+    expect(settings).toHaveTextContent('Office');
+    expect(settings).toHaveTextContent('Football · 5 rounds · 45 sec each');
+    expect(settings).toHaveTextContent("Friendly game: doesn't count for boards");
+  });
+
+  it('turns off round counts the pool cannot fill, and shows server errors', async () => {
+    const user = userEvent.setup();
+    signIn(host);
+    const msg = 'Food is coming soon: it has 8 of the 15 puzzles it needs.';
+    roomsApi.createRoom.mockRejectedValue(new ApiError(msg, 422, { category: [msg] }));
+    renderApp('/');
+
+    // Mix at Standard has 12 puzzles: 15 rounds is off, and 15 drops to 10
+    await user.click(await screen.findByRole('radio', { name: '15 rounds' }));
+    await user.click(screen.getByRole('radio', { name: 'Standard' }));
+    expect(screen.getByRole('radio', { name: '15 rounds' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: '10 rounds' })).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: 'Create room' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(msg);
   });
 
-  it('caps rounds at the chosen difficulty and sends it, defaulting to Beginner', async () => {
-    const user = userEvent.setup();
+  it('offers Mix only when the categories cannot load', async () => {
     signIn(host);
-    roomsApi.createRoom.mockResolvedValue(toRoom(serverRoom({ players: [], difficulty: 'standard', rounds_total: 15 })));
-    mockHostedRoom(serverRoom({ players: [], difficulty: 'standard', rounds_total: 15 }));
+    categoriesApi.fetchCategories.mockRejectedValue(new Error('offline'));
     renderApp('/');
 
-    expect(await screen.findByRole('radio', { name: 'Beginner' })).toBeChecked();
-    expect(screen.getByText(/up to 15 rounds/)).toBeInTheDocument();
-    await user.click(screen.getByRole('radio', { name: 'Mixed' }));
-    expect(screen.getByText(/up to 30 rounds/)).toBeInTheDocument();
-    const input = screen.getByLabelText('Rounds');
-    await user.clear(input);
-    await user.type(input, '25');
-    expect(input).toHaveValue(25);
-    // Switching to a smaller set brings the rounds down to its size
-    await user.click(screen.getByRole('radio', { name: 'Standard' }));
-    expect(input).toHaveValue(15);
-    expect(screen.getByRole('button', { name: 'More rounds' })).toBeDisabled();
-
-    await user.click(screen.getByRole('button', { name: 'Create room' }));
-    expect(roomsApi.createRoom).toHaveBeenCalledWith(15, 'standard', false);
-    expect(await screen.findByText(/Standard · 15 rounds/)).toBeInTheDocument();
+    expect(await screen.findByText('Could not load the categories, so Mix it is.')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /^Mix\s?Every category/ })).toBeChecked();
+    expect(screen.queryByRole('radio', { name: /Football/ })).not.toBeInTheDocument();
   });
 
   it('members host too, and play in their own match by default', async () => {
@@ -139,7 +175,7 @@ describe('home', () => {
     const play = await screen.findByRole('checkbox', { name: /I'll play too/ });
     expect(play).toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Create room' }));
-    expect(roomsApi.createRoom).toHaveBeenCalledWith(10, 'beginner', true);
+    expect(roomsApi.createRoom).toHaveBeenCalledWith(expect.objectContaining({ rounds: 10, seconds: 30, play: true }));
 
     // A playing host gets the player lobby, with Start and the share link
     expect(await screen.findByText('Ann (you)')).toBeInTheDocument();
@@ -543,10 +579,10 @@ describe('admin host', () => {
     emit('MatchEnded', events.matchEnded([player(2, 'Bob', 95), player(1, 'Ann', 0)], [2]));
     expect(screen.getByRole('heading', { name: 'Bob wins!' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Your result' })).not.toBeInTheDocument();
-    // Play Again keeps the rounds and difficulty
+    // Play Again keeps the settings
     roomsApi.createRoom.mockResolvedValue(toRoom(serverRoom({ code: 'NEW234', players: [] })));
     await user.click(screen.getByRole('button', { name: 'Play Again' }));
-    expect(roomsApi.createRoom).toHaveBeenCalledWith(10, 'mixed');
+    expect(roomsApi.createRoom).toHaveBeenCalledWith({ category: null, difficulty: 'mixed', rounds: 10, seconds: 30, name: undefined });
   });
 
   it('reconnects with /state only, and goes home without leaving the room', async () => {

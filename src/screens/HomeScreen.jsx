@@ -6,10 +6,8 @@ import Avatar from '../components/Avatar';
 import RejoinCard from '../components/RejoinCard';
 import { LevelBar } from '../xp/XpCard';
 import { fmt } from '../ui/look';
-import { DEFAULT_DIFFICULTY, DIFFICULTIES, maxRoundsFor } from '../multiplayer/difficulty';
+import HostMatchForm from '../multiplayer/HostMatchForm';
 
-const DEFAULT_ROUNDS = 10;
-const clampRounds = (n, max = 99) => Math.max(1, Math.min(max, Math.round(Number(n) || 1)));
 
 const cleanCode = (value) => value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 
@@ -19,20 +17,11 @@ export default function HomeScreen() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(null); // 'create' | 'join' | null
   const [error, setError] = useState(null);
-  const [rounds, setRounds] = useState(DEFAULT_ROUNDS);
-  const [difficulty, setDifficulty] = useState(DEFAULT_DIFFICULTY);
-  const maxRounds = maxRoundsFor(difficulty);
-  const clamp = (n) => clampRounds(n, maxRounds);
-  const pickDifficulty = (value) => {
-    setDifficulty(value);
-    setRounds((r) => clampRounds(r, maxRoundsFor(value)));
-  };
   const [createError, setCreateError] = useState(null);
   const isAdmin = Boolean(user?.is_admin);
   // Any signed-in member can host (Home is only for accounts; guests get the
   // join screen). Members play in their own match by default; admins run it.
   const canHost = Boolean(user) && !user.is_guest;
-  const [play, setPlay] = useState(!isAdmin);
 
   const run = async (kind, action) => {
     const showError = kind === 'create' ? setCreateError : setError;
@@ -44,8 +33,9 @@ export default function HomeScreen() {
       // A joining player is offered the "How to play" walkthrough in the room.
       navigate(`/room/${room.code}`, kind === 'join' ? { state: { joined: true } } : undefined);
     } catch (err) {
-      // e.g. 422 "There are only 15 puzzles, so a match can have at most 15 rounds."
-      showError(err.errors?.rounds?.[0] ?? err.errors?.difficulty?.[0] ?? err.message);
+      // e.g. 422 "Food is coming soon: it has 8 of the 15 puzzles it needs."
+      const e = err.errors ?? {};
+      showError([e.category, e.rounds, e.seconds, e.name, e.difficulty].find((m) => m?.[0])?.[0] ?? err.message);
       setBusy(null);
     }
   };
@@ -120,81 +110,12 @@ export default function HomeScreen() {
             <p className="subtitle" style={{ textAlign: 'left', margin: '4px 0 14px' }}>
               Up to 20 players join with your code and race on the same puzzles.
             </p>
-            <label className="play-toggle">
-              <input type="checkbox" checked={play} onChange={(e) => setPlay(e.target.checked)} />
-              <span>
-                <b>I&apos;ll play too</b>
-                <small>{play ? 'You race the others and take a player spot.' : 'You run the game on a big screen without playing.'}</small>
-              </span>
-            </label>
-            <fieldset className="difficulty">
-              <legend className="rounds-picker__label">Difficulty</legend>
-              <div className="difficulty__options">
-                {DIFFICULTIES.map((d) => (
-                  <label key={d.value} className={`difficulty__option${difficulty === d.value ? ' is-on' : ''}`}>
-                    <input
-                      type="radio"
-                      name="difficulty"
-                      value={d.value}
-                      checked={difficulty === d.value}
-                      onChange={() => pickDifficulty(d.value)}
-                    />
-                    <span className="difficulty__name">{d.label}</span>
-                  </label>
-                ))}
-              </div>
-              <p className="difficulty__hint">
-                {DIFFICULTIES.find((d) => d.value === difficulty).hint} · up to {maxRounds} rounds
-              </p>
-            </fieldset>
-            <div className="rounds-picker">
-              <label className="rounds-picker__label" htmlFor="rounds">
-                Rounds
-              </label>
-              <div className="stepper">
-                <button
-                  type="button"
-                  className="btn btn--panel btn--small"
-                  aria-label="Fewer rounds"
-                  onClick={() => setRounds((r) => clamp(r - 1))}
-                  disabled={rounds <= 1}
-                >
-                  −
-                </button>
-                <input
-                  id="rounds"
-                  type="number"
-                  inputMode="numeric"
-                  min="1"
-                  max={maxRounds}
-                  value={rounds}
-                  onChange={(e) => setRounds(e.target.value === '' ? '' : clamp(e.target.value))}
-                  onBlur={() => setRounds((r) => clamp(r))}
-                />
-                <button
-                  type="button"
-                  className="btn btn--panel btn--small"
-                  aria-label="More rounds"
-                  onClick={() => setRounds((r) => clamp(r + 1))}
-                  disabled={rounds >= maxRounds}
-                >
-                  +
-                </button>
-              </div>
-            </div>
-            {createError && (
-              <p className="form-error form-error--dark" role="alert">
-                {createError}
-              </p>
-            )}
-            <button
-              type="button"
-              className="btn btn--green btn--big btn--block"
-              onClick={() => run('create', () => createRoom(clamp(rounds), difficulty, play))}
-              disabled={busy !== null}
-            >
-              {busy === 'create' ? 'Creating…' : 'Create room'}
-            </button>
+            <HostMatchForm
+              isAdmin={isAdmin}
+              busy={busy !== null}
+              error={createError}
+              onCreate={(settings) => run('create', () => createRoom(settings))}
+            />
           </section>
         </>
       )}

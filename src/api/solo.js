@@ -26,6 +26,7 @@ export function toSoloGame(body) {
   }
   return {
     id: g.id,
+    category: g.category ?? null,
     score: Number(g.score) || 0,
     maxScore: Number(g.max_score) || 0,
     rounds: g.rounds.map((r) => ({
@@ -40,8 +41,10 @@ export function toSoloGame(body) {
   };
 }
 
-export async function startSolo({ difficulty } = {}, options = {}) {
-  const body = await apiRequest('/api/solo', { ...options, method: 'POST', body: difficulty ? { difficulty } : {} });
+/** category: a playable category, or null for Mix (every category, at `difficulty`). */
+export async function startSolo({ difficulty, category } = {}, options = {}) {
+  const payload = category ? { category } : difficulty ? { difficulty } : {};
+  const body = await apiRequest('/api/solo', { ...options, method: 'POST', body: payload });
   return toSoloGame(body);
 }
 

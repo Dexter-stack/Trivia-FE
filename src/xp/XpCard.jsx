@@ -107,6 +107,8 @@ function EarnedXp({ entry, scope }) {
       {entry.level != null && (
         <LevelBar level={entry.level} into={entry.into} forNext={entry.forNext} from={before} />
       )}
+      {/* e.g. friendly rooms: "Friendly game: up to 100 XP a day, for your level only, not the boards." */}
+      {entry.message && <p className="xp-card__note">{entry.message}</p>}
     </section>
   );
 }
