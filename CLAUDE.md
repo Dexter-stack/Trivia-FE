@@ -58,6 +58,17 @@ In multiplayer the client must NOT have solutions. It submits its tile order to 
 Join presence channel `room.{code}`. Events: `PlayerJoined`, `PlayerLeft`, `MatchStarted`, `RoundStarted` (puzzle + server deadline), `AnswerResult`, `ScoreboardUpdated`, `RoundEnded` (with `answer` and the round's `xp` list), `MatchEnded` (with the game's `xp` list), and in the lobby `HostChanged` (`host_id`, `host_name`, `previous_host_id`, `reason`: `left` or `disconnected`) and `RoomClosed` (`reason: host_left`). Payloads with players include `is_guest`. On reconnect, call the state sync endpoint (`GET /api/rooms/{code}/state`) and rebuild the UI from it.
 Players re-join first (`POST /api/rooms/{code}/join`, idempotent), then fetch state. Account holders read `/state` first to learn whether they host. The host, playing or not, never calls `/join` (the server answers 422 for the host), including after a hand-over: it only reads `/state`, whose `me.is_host` / `me.is_player` say which view to show. A watching host also never calls `/answer` (403); in the lobby any host may call `/leave`. The host may subscribe to the presence channel; its member info has `is_host: true`.
 
+## Decisions already made
+From `../FEATURES-PLAN.md`. Where answers, scores and puzzles live today: `../Trivia-BE/AUDIT.md`.
+1. **Stars/XP only go up** and drive rank titles and boards. **Coins** are a separate number, earned and spent on lifelines. Never spend stars.
+2. **Guests** can play challenge and custom links with no sign-up, but guest scores never reach any leaderboard. They are asked to sign up to save the score.
+3. **Server owns the truth** for anything that counts: answer checks, stars, coins, streaks. Never trust the phone.
+4. **Nigeria time:** daily puzzle and weekly boards roll over at midnight Africa/Lagos (WAT, UTC+1), decided on the server.
+5. **One concept: category.** Naija and Pidgin packs are just new categories. A category needs at least 15 puzzles to be playable, otherwise it shows "coming soon".
+6. **Custom games don't feed leaderboards** (friends could set easy timers). They give small, capped daily stars.
+7. **Low-end phones and data:** light CSS animations, tiny audio files, visible mute. Haptics work on Android only.
+8. **Content is the bottleneck.** Claude can draft puzzles but you check each one, since a rebus must be solvable from emoji, and Pidgin/Naija ones need a native check.
+
 ## Rules for Claude Code
 - Plan first, then build. Keep components small and tested.
 - Never trust the client for score or correctness.
