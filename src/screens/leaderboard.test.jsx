@@ -85,14 +85,14 @@ describe('leaderboard screen', () => {
     });
     renderApp('/leaderboard');
 
-    expect(await screen.findByRole('tab', { name: 'Weekly XP' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('tab', { name: 'Weekly stars' })).toHaveAttribute('aria-selected', 'true');
     const rows = within(await screen.findByRole('region', { name: 'Top players' })).getAllByRole('listitem');
-    expect(rows[0]).toHaveTextContent('BobLevel 4900 XP');
-    expect(rows[1]).toHaveTextContent('Ann (you)Level 3640 XP');
+    expect(rows[0]).toHaveTextContent('BobLevel 4⭐ 900');
+    expect(rows[1]).toHaveTextContent('Ann (you)Level 3⭐ 640');
     const mine = within(screen.getByRole('region', { name: 'Your rank' }));
     expect(mine.getByText("You're 2nd")).toBeInTheDocument();
-    expect(mine.getByLabelText('640 XP')).toBeInTheDocument();
-    expect(screen.getByText(/XP earned this week · resets/)).toBeInTheDocument();
+    expect(mine.getByLabelText('640 stars')).toBeInTheDocument();
+    expect(screen.getByText(/Stars earned this week · resets/)).toBeInTheDocument();
     expect(leaderboardApi.fetchXpLeaderboard).toHaveBeenCalledWith('weekly');
     expect(leaderboardApi.fetchLeaderboard).not.toHaveBeenCalled();
   });
@@ -106,12 +106,12 @@ describe('leaderboard screen', () => {
       me: { rank: null, id: 1, name: 'Ann', xp: 0, level: 1 },
     }));
     renderApp('/leaderboard');
-    expect(await screen.findByText('Nobody has earned XP this week yet. Play a match to top the board!')).toBeInTheDocument();
+    expect(await screen.findByText('Nobody has earned stars this week yet. Play a match to top the board!')).toBeInTheDocument();
     expect(screen.getByText('Not ranked yet')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: 'All-time XP' }));
+    await user.click(screen.getByRole('tab', { name: 'All-time stars' }));
     expect(await screen.findByText('Bob')).toBeInTheDocument();
-    expect(screen.getByText('Earn XP in a match to get on the board.')).toBeInTheDocument();
+    expect(screen.getByText('Earn stars in a match to get on the board.')).toBeInTheDocument();
     expect(leaderboardApi.fetchXpLeaderboard).toHaveBeenLastCalledWith('all-time');
   });
 
@@ -120,6 +120,6 @@ describe('leaderboard screen', () => {
     leaderboardApi.fetchXpLeaderboard.mockRejectedValue(new ApiError('Sign up to use this feature.', 403, undefined, 'account_required'));
     renderApp('/leaderboard');
     const prompt = within(await screen.findByRole('region', { name: 'Save your score' }));
-    expect(prompt.getByRole('heading', { name: 'Sign up to save your XP' })).toBeInTheDocument();
+    expect(prompt.getByRole('heading', { name: 'Sign up to save your stars' })).toBeInTheDocument();
   });
 });

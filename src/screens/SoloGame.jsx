@@ -11,6 +11,7 @@ import GuideModal from '../components/GuideModal';
 import ResultBanner from '../components/ResultBanner';
 import GameOver from '../components/GameOver';
 import AnswerReveal from '../multiplayer/AnswerReveal';
+import NearMiss, { solutionTiles } from '../game/NearMiss';
 import XpCard from '../xp/XpCard';
 import { useGame } from '../game/useGame';
 import { createSoloCheck } from '../game/serverCheck';
@@ -168,6 +169,14 @@ function SoloPlay({ game, api, onRestart, onPickCategory }) {
         onNext={play.next}
         isLastRound={play.isLastRound}
       />
+      {state.status === 'revealed' && (
+        <NearMiss
+          key={round.id}
+          tiles={solutionTiles(tiles, state.reveal?.tileIds)}
+          mode={round.mode}
+          title="The answer was"
+        />
+      )}
       {roundOver && <AnswerReveal answer={state.reveal} round={round} />}
       {state.status === 'correct' && <XpCard entry={state.xp} from="/solo" />}
       {!roundOver && (

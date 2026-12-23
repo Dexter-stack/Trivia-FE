@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import SoloGame from './SoloGame';
@@ -59,7 +59,7 @@ const XP = {
   message: null,
 };
 
-const GUEST_XP = { eligible: false, earned: 0, breakdown: null, message: 'Sign up to save your XP' };
+const GUEST_XP = { eligible: false, earned: 0, breakdown: null, message: 'Sign up to save your stars' };
 
 /** A fake server: round 1 is W then 👂; round 2 is ☀️. */
 function fakeApi({ xp = XP, start } = {}) {
@@ -171,7 +171,7 @@ describe('SoloGame', () => {
     expect(reveal.getByText('WEAR')).toBeInTheDocument();
     expect(reveal.getByText('W + 👂 EAR = WEAR.')).toBeInTheDocument();
     expect(reveal.getByText('Your ears help you balance.')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'XP this round' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Stars this round' })).toBeInTheDocument();
     expect(screen.getByText("Level up! You're level 2")).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Next round' }));
@@ -186,7 +186,7 @@ describe('SoloGame', () => {
 
     await solveRoundOne(user);
 
-    expect(await screen.findByText('Sign up to save your XP')).toBeInTheDocument();
+    expect(await screen.findByText('Sign up to save your stars')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sign up' })).toBeInTheDocument();
   });
 
@@ -234,6 +234,11 @@ describe('SoloGame', () => {
     expect(screen.getByText('No points this round.')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'The answer' })).getByText('WEAR')).toBeInTheDocument();
     expect(screen.getByLabelText('Total score 0')).toBeInTheDocument();
+    // The right tiles slide into place for a moment, in order: W then 👂.
+    const flash = document.querySelector('.near-miss');
+    expect(flash).toHaveTextContent('The answer was');
+    expect(within(flash).getAllByRole('button').map((b) => b.textContent)).toEqual([expect.stringContaining('W'), expect.stringContaining('👂')]);
+    await waitFor(() => expect(document.querySelector('.near-miss')).toBeNull(), { timeout: 2500 });
     expect(screen.queryByRole('button', { name: 'Check Answer' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Next round' }));

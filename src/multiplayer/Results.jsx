@@ -121,7 +121,7 @@ export default function Results({
       {guestFrom && (
         <AccountPrompt
           from={guestFrom}
-          text="You're playing as a guest. Create an account to keep this match's score, earn XP and level up, and get on the leaderboard."
+          text="You're playing as a guest. Create an account to keep this match's score, earn stars and level up, and get on the leaderboard."
         />
       )}
 

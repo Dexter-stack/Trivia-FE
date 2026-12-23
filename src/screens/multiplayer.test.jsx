@@ -878,8 +878,8 @@ describe('XP', () => {
     expect(await screen.findByRole('button', { name: 'Check Answer' })).toBeInTheDocument();
 
     emit('RoundEnded', events.roundEnded(1, [player(1, 'Ann', 92), player(2, 'Bob')], { xp: [roundXp, xpEntry(2, { earned: 0 })] }));
-    const card = within(await screen.findByRole('region', { name: 'XP this round' }));
-    expect(card.getByText(/\+142 XP/)).toBeInTheDocument();
+    const card = within(await screen.findByRole('region', { name: 'Stars this round' }));
+    expect(card.getByText(/\+142/)).toBeInTheDocument();
     const parts = within(card.getByRole('list', { name: 'Where it came from' })).getAllByRole('listitem');
     expect(parts.map((li) => li.textContent)).toEqual(['Correct answer +100', 'Speed bonus +32', 'Streak +10']);
     expect(card.getByRole('status')).toHaveTextContent("Level up! You're level 3");
@@ -896,15 +896,15 @@ describe('XP', () => {
       forNext: 500,
     });
     emit('MatchEnded', events.matchEnded([player(1, 'Ann', 92), player(2, 'Bob')], [1], [gameXp]));
-    const game = within(await screen.findByRole('region', { name: 'XP this game' }));
-    expect(game.getByText(/\+167 XP/)).toBeInTheDocument();
+    const game = within(await screen.findByRole('region', { name: 'Stars this game' }));
+    expect(game.getByText(/\+167/)).toBeInTheDocument();
     expect(game.getByText('Finished the game')).toBeInTheDocument();
     expect(game.queryByText(/Level up/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Back to Home' }));
     const level = within(await screen.findByRole('region', { name: 'Your level' }));
     expect(level.getByText('Level 3')).toBeInTheDocument();
-    expect(level.getByText('467 XP in total ·')).toBeInTheDocument();
+    expect(level.getByText('⭐ 467 stars in total ·')).toBeInTheDocument();
     expect(level.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '67');
   });
 
@@ -915,10 +915,10 @@ describe('XP', () => {
     expect(await screen.findByRole('button', { name: 'Check Answer' })).toBeInTheDocument();
 
     emit('RoundEnded', events.roundEnded(1, [player(1, 'Ann'), player(12, 'Sam', 0, { guest: true })], { xp: [roundXp, guestXpEntry(12)] }));
-    const card = within(await screen.findByRole('region', { name: 'XP' }));
-    expect(card.getByText('Sign up to save your XP')).toBeInTheDocument();
+    const card = within(await screen.findByRole('region', { name: 'Stars' }));
+    expect(card.getByText('Sign up to save your stars')).toBeInTheDocument();
     expect(card.getByRole('link', { name: 'Sign up' })).toHaveAttribute('href', '/signup');
-    expect(screen.queryByText(/\+142 XP/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\+142/)).not.toBeInTheDocument();
   });
 
   it('brings the round XP back after a reload between rounds, and shows nothing without an XP list', async () => {
@@ -926,7 +926,7 @@ describe('XP', () => {
     const raw = serverRoom({ status: 'playing', current_round: serverRound(1) });
     mockRoom(raw, { phase: 'intermission', xp: [roundXp] });
     const first = renderApp('/room/ABC234');
-    expect(within(await screen.findByRole('region', { name: 'XP this round' })).getByText(/\+142 XP/)).toBeInTheDocument();
+    expect(within(await screen.findByRole('region', { name: 'Stars this round' })).getByText(/\+142/)).toBeInTheDocument();
     first.unmount();
 
     mockRoom(raw, { phase: 'intermission' }); // older servers: no xp
@@ -1036,5 +1036,100 @@ describe('room sounds', () => {
     expect(music).toHaveBeenLastCalledWith(null);
     play.mockRestore();
     music.mockRestore();
+  });
+});
+
+describe('feel good', () => {
+  const fever = (fast_streak, multiplier) => ({ ...xpEntry(1, { earned: 150 }), fever: { fast_streak, multiplier } });
+
+  it('heats up the timer with fast solves, then glows in fever', async () => {
+    signIn({ id: 1, name: 'Ann' });
+    mockRoom(serverRoom({ status: 'playing', current_round: serverRound(1) }));
+    renderApp('/room/ABC234');
+    expect(await screen.findByRole('button', { name: 'Check Answer' })).toBeInTheDocument();
+    expect(document.querySelector('.fever-timer')).toBeNull();
+
+    const solved = { results: [{ user_id: 1, correct: true, points: 90 }] };
+    emit('RoundEnded', events.roundEnded(1, [player(1, 'Ann', 90)], { ...solved, xp: [fever(2, 1)] }));
+    emit('RoundStarted', events.roundStarted(2));
+    expect(await screen.findByText('2 fast in a row')).toBeInTheDocument();
+    expect(document.querySelector('.fever-timer--1')).not.toBeNull();
+
+    emit('RoundEnded', events.roundEnded(2, [player(1, 'Ann', 180)], { results: [{ user_id: 1, correct: true, points: 90 }], xp: [fever(3, 2)] }));
+    emit('RoundStarted', events.roundStarted(3));
+    expect(await screen.findByText('Fever ×2')).toBeInTheDocument();
+    expect(document.querySelector('.fever-timer--2')).not.toBeNull();
+
+    // A missed round cools it down.
+    emit('RoundEnded', events.roundEnded(3, [player(1, 'Ann', 180)], { xp: [fever(0, 1)] }));
+    emit('RoundStarted', events.roundStarted(4));
+    await screen.findByText('Category 4');
+    expect(screen.queryByText(/Fever ×/)).not.toBeInTheDocument();
+    expect(document.querySelector('.fever-timer')).toBeNull();
+  });
+
+  it('keeps the fever after a reload, from /state', async () => {
+    signIn({ id: 1, name: 'Ann' });
+    const raw = serverRoom({ status: 'playing', current_round: serverRound(4) });
+    roomsApi.joinRoom.mockResolvedValue(toRoom(raw));
+    roomsApi.fetchRoomState.mockResolvedValue(snapshot(raw, { me: { fever: { fast_streak: 5, multiplier: 3 } } }));
+    renderApp('/room/ABC234');
+
+    expect(await screen.findByText('Fever ×3')).toBeInTheDocument();
+    expect(document.querySelector('.fever-timer--3')).not.toBeNull();
+  });
+
+  it('announces boss rounds', async () => {
+    signIn({ id: 1, name: 'Ann' });
+    mockRoom(serverRoom({ status: 'playing', current_round: serverRound(4) }));
+    renderApp('/room/ABC234');
+    expect(await screen.findByText('Category 4')).toBeInTheDocument();
+    expect(screen.queryByText('Boss round')).not.toBeInTheDocument();
+
+    const play = vi.spyOn(sound, 'play');
+    emit('RoundEnded', events.roundEnded(4, [player(1, 'Ann')]));
+    emit('RoundStarted', { rounds_total: 10, round: { ...serverRound(5, { secondsLeft: 20 }), is_boss: true } });
+    expect(await screen.findByText('Boss round')).toBeInTheDocument();
+    expect(screen.getByText(/double stars, less time/)).toBeInTheDocument();
+    expect(play).toHaveBeenCalledWith('boss');
+    expect(play).not.toHaveBeenCalledWith('roundStart');
+  });
+
+  it('flashes the right tiles for 1.5 s when time runs out on an unsolved round', async () => {
+    signIn({ id: 1, name: 'Ann' });
+    mockRoom(serverRoom({ status: 'playing', current_round: serverRound(1) }));
+    renderApp('/room/ABC234');
+    expect(await screen.findByRole('button', { name: 'Check Answer' })).toBeInTheDocument();
+
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const answer = { text: 'BEAR', tile_ids: ['b1', 'a1'], explanation: null, fun_fact: null };
+      emit('RoundEnded', events.roundEnded(1, [player(1, 'Ann'), player(2, 'Bob', 90)], { results: [{ user_id: 2, correct: true, points: 90 }], answer }));
+
+      const flash = document.querySelector('.near-miss');
+      expect(flash).not.toBeNull();
+      expect(flash).toHaveTextContent("Time's up! The answer was");
+      const order = within(flash).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
+      expect(order[0]).toMatch(/B=W|W/);
+      expect(order[1]).toMatch(/🐻/);
+      // The results are underneath all along
+      expect(screen.getByText(/The answer was/, { selector: ':not(.near-miss *)' })).toBeInTheDocument();
+
+      act(() => vi.advanceTimersByTime(1600));
+      expect(document.querySelector('.near-miss')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not flash the answer for a player who solved the round', async () => {
+    signIn({ id: 1, name: 'Ann' });
+    mockRoom(serverRoom({ status: 'playing', current_round: serverRound(1) }));
+    renderApp('/room/ABC234');
+    expect(await screen.findByRole('button', { name: 'Check Answer' })).toBeInTheDocument();
+
+    const answer = { text: 'BEAR', tile_ids: ['b1', 'a1'], explanation: null, fun_fact: null };
+    emit('RoundEnded', events.roundEnded(1, [player(1, 'Ann', 90)], { results: [{ user_id: 1, correct: true, points: 90 }], answer }));
+    expect(document.querySelector('.near-miss')).toBeNull();
   });
 });

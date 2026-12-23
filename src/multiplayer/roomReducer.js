@@ -21,6 +21,8 @@ export const initialRoomState = {
   hostNotice: null, // { hostId, hostName, reason } after a hand-over
   xp: null, // { scope: round number | 'match', entries: [XP entry] } for the ended round or game
   myXp: null, // this viewer's XP profile, from the state snapshot
+  fevers: {}, // userId -> { fastStreak, multiplier } after the last ended round (RoundEnded xp)
+  myFever: null, // this viewer's fever from the state snapshot (until a RoundEnded says more)
 };
 
 function mergePlayers(current, incoming) {
@@ -29,6 +31,12 @@ function mergePlayers(current, incoming) {
   for (const p of incoming) byId.set(p.id, { ...byId.get(p.id), ...p });
   return [...byId.values()];
 }
+
+const feversFrom = (entries) =>
+  Object.fromEntries(entries.filter((e) => e.fever).map((e) => [String(e.userId), e.fever]));
+
+/** This viewer's fever: from the last RoundEnded, else from the state snapshot. */
+export const feverOf = (state, userId) => state.fevers?.[String(userId)] ?? state.myFever ?? null;
 
 const withRoom = (state, patch) => ({ ...state, room: { ...state.room, ...patch } });
 
@@ -85,6 +93,8 @@ export function roomReducer(state, action) {
         answer: snap.answer ?? null,
         xp: snap.xp ?? null,
         myXp: snap.myXp ?? state.myXp,
+        fevers: {},
+        myFever: snap.myFever ?? null,
         error: null,
         syncError: null,
       };
@@ -175,6 +185,8 @@ export function roomReducer(state, action) {
         },
         answer: action.answer ?? state.answer,
         xp: action.xp ?? state.xp,
+        fevers: action.xp ? feversFrom(action.xp.entries) : state.fevers,
+        myFever: action.xp ? null : state.myFever,
       };
     }
 

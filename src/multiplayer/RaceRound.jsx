@@ -8,6 +8,7 @@ import Controls from '../components/Controls';
 import ResultBanner from '../components/ResultBanner';
 import GuideModal from '../components/GuideModal';
 import Countdown, { TimeBar } from './Countdown';
+import { BossBanner, FeverBadge, FeverTimer } from './Fever';
 import { useGame } from '../game/useGame';
 import { createServerCheck } from '../game/serverCheck';
 import { withColors } from '../ui/look';
@@ -18,7 +19,17 @@ import { useAnswerSounds } from '../sound/useSound';
  * fresh. Correctness and points come only from the server.
  * solvedEarlier: { points } when the state snapshot says this player already solved it (after a reload).
  */
-export default function RaceRound({ round, roomCode, roundsTotal, solvedCount, score, onScore, onLeave, solvedEarlier = null }) {
+export default function RaceRound({
+  round,
+  roomCode,
+  roundsTotal,
+  solvedCount,
+  score,
+  onScore,
+  onLeave,
+  solvedEarlier = null,
+  fever = null, // this player's fast-solve run coming into the round
+}) {
   const check = useMemo(() => {
     const serverCheck = createServerCheck(roomCode);
     return async (roundId, tileIds) => {
@@ -57,14 +68,20 @@ export default function RaceRound({ round, roomCode, roundsTotal, solvedCount, s
           </>
         }
         center={
-          <Countdown
-            round={round}
-            onTimeUp={timeUp ? undefined : markTimeUp}
-            timeUpSound={!solvedEarlier && state.status !== 'correct'}
-          />
+          <FeverTimer fever={fever}>
+            <Countdown
+              round={round}
+              onTimeUp={timeUp ? undefined : markTimeUp}
+              timeUpSound={!solvedEarlier && state.status !== 'correct'}
+            />
+          </FeverTimer>
         }
       />
       <TimeBar round={round} />
+      <BossBanner round={round} />
+      <div className="chips-row chips-row--fever">
+        <FeverBadge fever={fever} />
+      </div>
       <RoundMeta round={round} />
 
       <AnswerBar

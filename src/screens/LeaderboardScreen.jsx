@@ -8,8 +8,8 @@ import Avatar from '../components/Avatar';
 import { fmt, ordinal } from '../ui/look';
 
 const BOARDS = [
-  { id: 'weekly', tab: 'Weekly XP', load: () => fetchXpLeaderboard('weekly') },
-  { id: 'all-time', tab: 'All-time XP', load: () => fetchXpLeaderboard('all-time') },
+  { id: 'weekly', tab: 'Weekly stars', load: () => fetchXpLeaderboard('weekly') },
+  { id: 'all-time', tab: 'All-time stars', load: () => fetchXpLeaderboard('all-time') },
   { id: 'points', tab: 'Points', load: () => fetchLeaderboard() },
 ];
 const DEFAULT_BOARD = 'weekly';
@@ -23,8 +23,8 @@ const resetTime = (ms) =>
 
 function subtitle(boardId, board) {
   if (boardId === 'points') return 'All-time points from finished matches';
-  if (boardId === 'all-time') return 'All the XP earned in matches, ever';
-  return board?.resetsAt ? `XP earned this week · resets ${resetTime(board.resetsAt)}` : 'XP earned this week';
+  if (boardId === 'all-time') return 'All the stars earned in ranked games, ever';
+  return board?.resetsAt ? `Stars earned this week · resets ${resetTime(board.resetsAt)}` : 'Stars earned this week';
 }
 
 function Unranked({ text }) {
@@ -60,17 +60,17 @@ function PointsRank({ me }) {
 
 function XpRank({ me, weekly }) {
   if (!me || me.rank == null) {
-    return <Unranked text={weekly ? 'Earn XP in a match this week to get on the board.' : 'Earn XP in a match to get on the board.'} />;
+    return <Unranked text={weekly ? 'Earn stars in a match this week to get on the board.' : 'Earn stars in a match to get on the board.'} />;
   }
   return (
     <section className="card me-card" aria-label="Your rank">
       <Avatar id={me.id} name={me.name} large />
       <div className="me-card__text">
         <p className="me-card__title">You&apos;re {ordinal(me.rank)}</p>
-        {me.level != null && <p className="me-card__sub">Level {me.level}</p>}
+        {me.level != null && <p className="me-card__sub">Level {me.level}{me.rankTitle ? ` · ${me.rankTitle}` : ''}</p>}
       </div>
-      <span className="pill pill--dark" aria-label={`${me.xp} XP`}>
-        {fmt(me.xp)} XP
+      <span className="pill pill--dark" aria-label={`${me.xp} stars`}>
+        ⭐ {fmt(me.xp)}
       </span>
     </section>
   );
@@ -117,14 +117,14 @@ function BoardBody({ boardId, board }) {
       <XpRank me={board.me} weekly={weekly} />
       {board.entries.length === 0 ? (
         <p className="screen-message">
-          {weekly ? 'Nobody has earned XP this week yet. Play a match to top the board!' : 'No XP earned yet. Play a match to get on the board!'}
+          {weekly ? 'Nobody has earned stars this week yet. Play a match to top the board!' : 'No stars earned yet. Play a match to get on the board!'}
         </p>
       ) : (
         <Rows
           entries={board.entries}
           meId={user?.id}
-          score={(e) => `${fmt(e.xp)} XP`}
-          sub={(e) => (e.level != null ? `Level ${e.level}` : '')}
+          score={(e) => `⭐ ${fmt(e.xp)}`}
+          sub={(e) => (e.level != null ? `Level ${e.level}${e.rankTitle ? ` · ${e.rankTitle}` : ''}` : '')}
         />
       )}
     </>
@@ -190,7 +190,7 @@ export default function LeaderboardScreen() {
         {isAccountRequired(error) ? (
           <AccountPrompt
             from={`/leaderboard${boardId === DEFAULT_BOARD ? '' : `?board=${boardId}`}`}
-            title={boardId === 'points' ? 'Sign up to get on the leaderboard' : 'Sign up to save your XP'}
+            title={boardId === 'points' ? 'Sign up to get on the leaderboard' : 'Sign up to save your stars'}
             text="The leaderboards rank players with an account. Sign up and your guest scores come with you."
           />
         ) : error ? (

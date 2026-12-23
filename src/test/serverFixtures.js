@@ -124,5 +124,5 @@ export const guestXpEntry = (user_id) => ({
   xp_into_level: null,
   xp_for_next_level: null,
   level_up: false,
-  message: 'Sign up to save your XP',
+  message: 'Sign up to save your stars',
 });

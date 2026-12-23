@@ -3,6 +3,7 @@ import Hud from '../components/Hud';
 import RoundMeta from '../components/RoundMeta';
 import Tile from '../components/Tile';
 import Countdown, { TimeBar } from './Countdown';
+import { BossBanner } from './Fever';
 import Board from './Board';
 import { withColors } from '../ui/look';
 
@@ -35,6 +36,7 @@ export default function HostRound({ round, roundsTotal, players, solvedBy, onLea
         right={<span className="pill pill--teal">Host</span>}
       />
       <TimeBar round={round} />
+      <BossBanner round={round} />
       <RoundMeta round={round} />
 
       <section className="bank bank--show" aria-label="Puzzle tiles">

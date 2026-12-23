@@ -61,11 +61,11 @@ export default function HomeScreen() {
 
       {user?.xp?.eligible && user.xp.level != null && (
         <section className="card xp-home" aria-label="Your level">
-          <LevelBar level={user.xp.level} into={user.xp.into} forNext={user.xp.forNext} />
+          <LevelBar level={user.xp.level} into={user.xp.into} forNext={user.xp.forNext} rankTitle={user.xp.rankTitle} nextRank={user.xp.nextRank} />
           <p className="xp-home__total">
-            {fmt(user.xp.total)} XP in total ·{' '}
+            ⭐ {fmt(user.xp.total)} stars in total ·{' '}
             <Link className="link-btn" to="/leaderboard?board=weekly">
-              XP leaderboard
+              Star leaderboard
             </Link>
           </p>
         </section>

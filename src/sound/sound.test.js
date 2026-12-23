@@ -77,8 +77,9 @@ describe('sound settings', () => {
     s.toggleMuted();
     s.setMusicVolume(0.6);
     s.setEffectsVolume(1.7); // clamped
-    expect(JSON.parse(localStorage.getItem('rebus.sound'))).toEqual({ muted: true, music: 0.6, effects: 1 });
-    expect(make().getSettings()).toEqual({ muted: true, music: 0.6, effects: 1 });
+    s.setVibrate(false);
+    expect(JSON.parse(localStorage.getItem('rebus.sound'))).toEqual({ muted: true, music: 0.6, effects: 1, vibrate: false });
+    expect(make().getSettings()).toEqual({ muted: true, music: 0.6, effects: 1, vibrate: false });
   });
 
   it('tells subscribers', () => {
@@ -87,6 +88,40 @@ describe('sound settings', () => {
     s.subscribe(fn);
     s.setMuted(true);
     expect(fn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('vibration', () => {
+  it('buzzes for key effects once unlocked, unless muted or turned off', () => {
+    const vibrateImpl = vi.fn();
+    const s = make({ vibrateImpl });
+    expect(s.canVibrate).toBe(true);
+    s.play('correct');
+    expect(vibrateImpl).not.toHaveBeenCalled(); // before the first gesture
+
+    s.unlock();
+    s.play('correct');
+    s.play('click'); // no pattern for taps
+    expect(vibrateImpl.mock.calls).toEqual([[[30]]]);
+
+    s.setEffectsVolume(0); // effects off still buzzes: vibration has its own switch
+    vi.advanceTimersByTime(100);
+    s.play('fever');
+    expect(vibrateImpl).toHaveBeenCalledTimes(2);
+
+    s.setVibrate(false);
+    s.play('boss');
+    s.setVibrate(true);
+    s.setMuted(true);
+    s.play('timeUp');
+    expect(vibrateImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('is unavailable without navigator.vibrate (iPhone)', () => {
+    const s = make({ vibrateImpl: null });
+    s.unlock();
+    expect(s.canVibrate).toBe(false);
+    expect(() => s.play('correct')).not.toThrow();
   });
 });
 
