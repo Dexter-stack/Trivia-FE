@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { challengeMeta, injectMeta, loadChallenge } from './challengeMeta.js';
 import { ogTree } from './ogTree.js';
 import { render } from '../challenge.js';
+import { render as renderImage } from '../og.js';
 
 const page = `<!DOCTYPE html>
 <html>
@@ -86,4 +87,19 @@ describe('challenge share preview', () => {
     expect(text).toContain('8/10');
     expect(text).toContain('Can you beat that?');
   });
+
+  it('draws the share image as a PNG on the Node.js runtime, or redirects to the default', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(json({ data: { ...challenge, sender: { name: 'Ada', solved: 8 } } }));
+    const res = await renderImage(new Request('https://play.example.com/api/og?code=K7P2QX'), { apiUrl: 'https://api.example.com', fetchImpl });
+    expect(res.headers.get('content-type')).toBe('image/png');
+    const png = new Uint8Array(await res.arrayBuffer());
+    expect([...png.slice(1, 4)].map((c) => String.fromCharCode(c)).join('')).toBe('PNG');
+
+    const missing = await renderImage(new Request('https://play.example.com/api/og?code=K7P2QX'), {
+      apiUrl: 'https://api.example.com',
+      fetchImpl: vi.fn().mockResolvedValue(json({}, 404)),
+    });
+    expect(missing.status).toBe(302);
+    expect(missing.headers.get('location')).toBe('https://play.example.com/og-image.png');
+  }, 20000);
 });
