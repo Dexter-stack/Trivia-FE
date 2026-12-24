@@ -2123,7 +2123,7 @@ a {
 /* Leaderboard tabs */
 .board-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
   padding: 4px;
   border-radius: var(--radius-md);
@@ -2719,4 +2719,53 @@ a {
 }
 .challenge-table__score {
   font-variant-numeric: tabular-nums;
+}
+
+/* Leaderboard filters: Everyone / My state / Friends, and the state picker. */
+.board-scopes {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.board-scopes__btn {
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 2px solid var(--panel-2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--on-dark-soft);
+  font-weight: 800;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.board-scopes__btn.is-on {
+  border-color: var(--yellow);
+  background: var(--yellow);
+  color: var(--ink);
+}
+.board-scopes__btn:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+.state-picker {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.state-picker select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 2px solid var(--lav-2);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+}
+.state-picker__note {
+  margin: 0;
+  color: var(--ink-soft);
+  font-weight: 700;
 }

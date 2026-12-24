@@ -74,6 +74,11 @@ export function AuthProvider({ children }) {
     setState((s) => (s.user && !s.user.is_guest ? { ...s, user: { ...s.user, xp } } : s));
   }, []);
 
+  // Profile changes the server confirmed (e.g. the home state).
+  const updateUser = useCallback((fields) => {
+    setState((s) => (s.user ? { ...s, user: { ...s.user, ...fields } } : s));
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await authApi.logout();
@@ -84,8 +89,8 @@ export function AuthProvider({ children }) {
   }, [signOutLocally]);
 
   const value = useMemo(
-    () => ({ ...state, login, register, googleSignIn, enterAsGuest, logout, setXp, retry: verify }),
-    [state, login, register, googleSignIn, enterAsGuest, logout, setXp, verify],
+    () => ({ ...state, login, register, googleSignIn, enterAsGuest, logout, setXp, updateUser, retry: verify }),
+    [state, login, register, googleSignIn, enterAsGuest, logout, setXp, updateUser, verify],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
