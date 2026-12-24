@@ -8,7 +8,7 @@ import * as authApi from '../api/auth';
 import * as leaderboardApi from '../api/leaderboard';
 
 vi.mock('../api/auth', () => ({ login: vi.fn(), fetchMe: vi.fn(), logout: vi.fn() }));
-vi.mock('../api/leaderboard', () => ({ fetchLeaderboard: vi.fn(), fetchXpLeaderboard: vi.fn() }));
+vi.mock('../api/leaderboard', () => ({ fetchLeaderboard: vi.fn(), fetchXpLeaderboard: vi.fn(), saveMyState: vi.fn() }));
 
 const entry = (rank, id, name, totalPoints, wins = 0, matchesPlayed = 1) => ({
   rank, id, name, totalPoints, wins, matchesPlayed, bestScore: totalPoints,
@@ -24,7 +24,7 @@ afterEach(() => setToken(null));
 describe('leaderboard screen', () => {
   it('opens from home and lists ranked players, highlighting me', async () => {
     const user = userEvent.setup();
-    const me = entry(2, 1, 'Ann', 1200, 1, 3);
+    const me = { ...entry(2, 1, 'Ann', 1200, 1, 3), next: { id: 2, name: 'Bob', score: 1500, gap: 301 } };
     leaderboardApi.fetchLeaderboard.mockResolvedValue({
       entries: [entry(1, 2, 'Bob', 1500, 2, 3), me, entry(2, 3, 'Chioma', 1200)],
       me,
@@ -45,6 +45,7 @@ describe('leaderboard screen', () => {
     const mine = within(screen.getByRole('region', { name: 'Your rank' }));
     expect(mine.getByText("You're 2nd")).toBeInTheDocument();
     expect(mine.getByLabelText('Total points 1200')).toBeInTheDocument();
+    expect(mine.getByText('301 points to pass Bob')).toBeInTheDocument();
   });
 
   it('shows an empty board and an unranked player', async () => {
@@ -76,24 +77,25 @@ describe('leaderboard screen', () => {
   });
 
   it('opens on the weekly XP board, with levels, my rank and the reset time', async () => {
-    const xpRow = (rank, id, name, xp, level) => ({ rank, id, name, xp, level });
+    const xpRow = (rank, id, name, xp, level) => ({ rank, id, name, xp, level, inScope: true, next: null });
     leaderboardApi.fetchXpLeaderboard.mockResolvedValue({
       period: 'weekly',
       resetsAt: Date.parse('2026-12-27T23:00:00Z'),
       entries: [xpRow(1, 2, 'Bob', 900, 4), xpRow(2, 1, 'Ann', 640, 3)],
-      me: xpRow(2, 1, 'Ann', 640, 3),
+      me: { ...xpRow(2, 1, 'Ann', 640, 3), next: { id: 2, name: 'Bob', score: 900, gap: 261 } },
     });
     renderApp('/leaderboard');
 
-    expect(await screen.findByRole('tab', { name: 'Weekly stars' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('tab', { name: 'This week' })).toHaveAttribute('aria-selected', 'true');
     const rows = within(await screen.findByRole('region', { name: 'Top players' })).getAllByRole('listitem');
     expect(rows[0]).toHaveTextContent('BobLevel 4⭐ 900');
     expect(rows[1]).toHaveTextContent('Ann (you)Level 3⭐ 640');
     const mine = within(screen.getByRole('region', { name: 'Your rank' }));
     expect(mine.getByText("You're 2nd")).toBeInTheDocument();
     expect(mine.getByLabelText('640 stars')).toBeInTheDocument();
+    expect(mine.getByText('261 stars to pass Bob')).toBeInTheDocument();
     expect(screen.getByText(/Stars earned this week · resets/)).toBeInTheDocument();
-    expect(leaderboardApi.fetchXpLeaderboard).toHaveBeenCalledWith('weekly');
+    expect(leaderboardApi.fetchXpLeaderboard).toHaveBeenCalledWith('weekly', { state: null });
     expect(leaderboardApi.fetchLeaderboard).not.toHaveBeenCalled();
   });
 
@@ -109,10 +111,10 @@ describe('leaderboard screen', () => {
     expect(await screen.findByText('Nobody has earned stars this week yet. Play a match to top the board!')).toBeInTheDocument();
     expect(screen.getByText('Not ranked yet')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: 'All-time stars' }));
+    await user.click(screen.getByRole('tab', { name: 'All time' }));
     expect(await screen.findByText('Bob')).toBeInTheDocument();
-    expect(screen.getByText('Earn stars in a match to get on the board.')).toBeInTheDocument();
-    expect(leaderboardApi.fetchXpLeaderboard).toHaveBeenLastCalledWith('all-time');
+    expect(screen.getByText('Earn stars to get on the board.')).toBeInTheDocument();
+    expect(leaderboardApi.fetchXpLeaderboard).toHaveBeenLastCalledWith('all-time', { state: null });
   });
 
   it('asks guests to sign up to save their XP', async () => {
@@ -121,5 +123,60 @@ describe('leaderboard screen', () => {
     renderApp('/leaderboard');
     const prompt = within(await screen.findByRole('region', { name: 'Save your score' }));
     expect(prompt.getByRole('heading', { name: 'Sign up to save your stars' })).toBeInTheDocument();
+  });
+
+  it('shows today\'s board, and says when you are on top', async () => {
+    const user = userEvent.setup();
+    leaderboardApi.fetchXpLeaderboard.mockResolvedValue({
+      period: 'today',
+      resetsAt: Date.parse('2026-12-24T23:00:00Z'),
+      entries: [{ rank: 1, id: 1, name: 'Ann', xp: 150, level: 2 }],
+      me: { rank: 1, id: 1, name: 'Ann', xp: 150, level: 2, inScope: true, next: null },
+    });
+    renderApp('/leaderboard');
+    await user.click(await screen.findByRole('tab', { name: 'Today' }));
+
+    expect(await screen.findByText("You're on top!")).toBeInTheDocument();
+    expect(screen.getByText(/Stars earned today · resets/)).toBeInTheDocument();
+    expect(leaderboardApi.fetchXpLeaderboard).toHaveBeenLastCalledWith('today', { state: null });
+  });
+
+  it('asks for a state once, saves it, then shows that state\'s board', async () => {
+    const user = userEvent.setup();
+    leaderboardApi.fetchXpLeaderboard.mockImplementation(async (period, filter) => ({
+      period,
+      resetsAt: null,
+      entries: filter?.state === 'lagos' ? [{ rank: 1, id: 1, name: 'Ann', xp: 90, level: 2 }] : [],
+      me: { rank: filter?.state === 'lagos' ? 1 : null, id: 1, name: 'Ann', xp: 90, level: 2, inScope: true, next: null },
+    }));
+    leaderboardApi.saveMyState.mockResolvedValue({ id: 1, name: 'Ann', state: 'lagos' });
+    renderApp('/leaderboard');
+
+    await user.click(await screen.findByRole('button', { name: 'My state' }));
+    expect(screen.getByText('Pick a state to see its board.')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Pick your state'), 'lagos');
+    expect(await screen.findByText("You're 1st in Lagos")).toBeInTheDocument();
+    expect(leaderboardApi.fetchXpLeaderboard).toHaveBeenLastCalledWith('weekly', { state: 'lagos' });
+
+    await user.click(screen.getByRole('button', { name: 'Set Lagos as my state' }));
+    expect(leaderboardApi.saveMyState).toHaveBeenCalledWith('lagos');
+    expect(await screen.findByText('Your state: Lagos')).toBeInTheDocument();
+  });
+
+  it('shows the friends board, and who to play with when it is empty', async () => {
+    const user = userEvent.setup();
+    leaderboardApi.fetchXpLeaderboard.mockResolvedValue({
+      period: 'weekly',
+      resetsAt: null,
+      entries: [{ rank: 1, id: 1, name: 'Ann', xp: 40, level: 1 }],
+      me: { rank: 1, id: 1, name: 'Ann', xp: 40, level: 1, inScope: true, next: null },
+    });
+    renderApp('/leaderboard');
+    await user.click(await screen.findByRole('button', { name: 'Friends' }));
+
+    expect(await screen.findByText('Play a room or a challenge with someone to see them here.')).toBeInTheDocument();
+    expect(screen.getByText("You're 1st among friends")).toBeInTheDocument();
+    expect(leaderboardApi.fetchXpLeaderboard).toHaveBeenLastCalledWith('weekly', { friends: true });
+    expect(screen.getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
