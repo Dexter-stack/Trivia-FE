@@ -2587,3 +2587,68 @@ a {
     animation: none;
   }
 }
+
+/* The daily puzzle. */
+.daily-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.daily-card__title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.15rem;
+}
+.daily-card__sub {
+  margin: 2px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.daily-result {
+  text-align: center;
+}
+.daily-streak {
+  display: grid;
+  gap: 2px;
+  margin: 6px 0 10px;
+  color: var(--on-dark);
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+.daily-streak small {
+  color: var(--on-dark-soft);
+  font-size: 0.8rem;
+}
+.daily-grid,
+.daily-share__text {
+  margin: 0 auto;
+  font-family: inherit;
+  white-space: pre;
+  line-height: 1.35;
+}
+.daily-grid {
+  font-size: 1.6rem;
+  letter-spacing: 2px;
+}
+.daily-share {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.daily-share__text {
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--lav-2);
+  color: var(--ink);
+  font-size: 0.95rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.daily-share__note {
+  margin: 0;
+  color: var(--ink-soft);
+  font-weight: 700;
+  text-align: center;
+}

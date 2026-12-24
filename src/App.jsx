@@ -12,6 +12,7 @@ import HomeScreen from './screens/HomeScreen';
 // Loaded on demand, so the front page doesn't download the game, sockets or admin.
 const RoomScreen = lazy(() => import('./screens/RoomScreen'));
 const SoloGame = lazy(() => import('./screens/SoloGame'));
+const DailyScreen = lazy(() => import('./screens/DailyScreen'));
 const LeaderboardScreen = lazy(() => import('./screens/LeaderboardScreen'));
 const PuzzlesScreen = lazy(() => import('./admin/PuzzlesScreen'));
 const PuzzleEditScreen = lazy(() => import('./admin/PuzzleEditScreen'));
@@ -62,6 +63,8 @@ function AppRoutes() {
       <Route path="/login" element={<LoginScreen />} />
       <Route path="/signup" element={<SignupScreen />} />
       <Route path="/solo" element={<SoloGame />} />
+      {/* Open to everyone: only accounts earn stars and keep a streak. */}
+      <Route path="/daily" element={<DailyScreen />} />
       <Route
         path="/"
         element={

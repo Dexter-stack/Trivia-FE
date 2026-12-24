@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext';
 import { createRoom, joinRoom } from '../api/rooms';
 import Avatar from '../components/Avatar';
 import RejoinCard from '../components/RejoinCard';
+import DailyCard from '../daily/DailyCard';
 import { LevelBar } from '../xp/XpCard';
 import { fmt } from '../ui/look';
 import HostMatchForm from '../multiplayer/HostMatchForm';
@@ -71,6 +72,7 @@ export default function HomeScreen() {
         </section>
       )}
 
+      <DailyCard />
       {user && <RejoinCard userId={user.id} />}
 
       <form className="card form" onSubmit={join} aria-label="Join a room">
