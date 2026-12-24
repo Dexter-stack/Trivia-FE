@@ -6,6 +6,7 @@ import Avatar from '../components/Avatar';
 import Confetti from '../components/Confetti';
 import AccountPrompt from '../components/AccountPrompt';
 import XpCard from '../xp/XpCard';
+import ChallengeButton from '../challenge/ChallengeButton';
 import { createRoom } from '../api/rooms';
 import { standings } from './roomReducer';
 import { fmt, ordinal } from '../ui/look';
@@ -102,6 +103,9 @@ export default function Results({
       )}
 
       {xp?.eligible && <XpCard entry={xp} scope="game" />}
+
+      {/* Players (not a watching host): send these puzzles to friends. */}
+      {me && room?.code && <ChallengeButton source={{ roomCode: room.code }} />}
 
       {ranked.length > 3 && (
         <ol className="rest-list" aria-label="Leaderboard">

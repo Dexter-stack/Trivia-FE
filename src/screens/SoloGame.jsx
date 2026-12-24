@@ -21,6 +21,9 @@ import CategoryPicker from '../categories/CategoryPicker';
 import { useCategories } from '../categories/useCategories';
 import { useAnswerSounds, useMusic, useSoundCue } from '../sound/useSound';
 import { withColors } from '../ui/look';
+import ChallengeButton from '../challenge/ChallengeButton';
+import { createChallenge } from '../api/challenges';
+import { getToken } from '../api/token';
 
 /** The server calls single-player makes. Tests pass fakes. */
 export const soloApi = {
@@ -29,6 +32,7 @@ export const soloApi = {
   check: (gameId) => createSoloCheck(gameId),
   hint: (gameId, number) => getSoloHint(gameId, number),
   giveUp: (gameId, number) => giveUpSolo(gameId, number),
+  challenge: (source) => createChallenge(source),
 };
 
 /**
@@ -129,7 +133,10 @@ function SoloPlay({ game, api, onRestart, onPickCategory }) {
   if (finished) {
     return (
       <main className="app">
-        <GameOver score={state.score} maxScore={game.maxScore} onRestart={onRestart} onPickCategory={onPickCategory} />
+        <GameOver score={state.score} maxScore={game.maxScore} onRestart={onRestart} onPickCategory={onPickCategory}>
+          {/* Signed out: the challenge needs a name. */}
+          <ChallengeButton source={{ soloGameId: game.id }} askName={!getToken()} create={api.challenge} />
+        </GameOver>
         <GuideModal open={guideOpen} onClose={closeGuide} />
       </main>
     );

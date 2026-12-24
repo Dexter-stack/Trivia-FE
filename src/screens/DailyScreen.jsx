@@ -12,7 +12,8 @@ import NearMiss, { solutionTiles } from '../game/NearMiss';
 import XpCard from '../xp/XpCard';
 import { answerDaily, fetchDaily } from '../api/daily';
 import { ApiError } from '../api/client';
-import { shareResult, shareText } from '../daily/share';
+import { shareText } from '../daily/share';
+import SharePanel from '../components/SharePanel';
 import { sound } from '../sound/sound';
 import { useMusic } from '../sound/useSound';
 import { withColors, fmt } from '../ui/look';
@@ -178,7 +179,6 @@ function DailyDay({ initial, api, onReload }) {
 }
 
 function DailyResult({ day, tiles, justFinished, guest, signedIn }) {
-  const [shareNote, setShareNote] = useState(null);
   const text = shareText(day);
   const fanfare = useRef(false);
 
@@ -190,19 +190,6 @@ function DailyResult({ day, tiles, justFinished, guest, signedIn }) {
     }
     return undefined;
   }, [justFinished, day.me.solved]);
-
-  const share = async () => {
-    const how = await shareResult(text);
-    if (how === 'whatsapp') setShareNote('Opening WhatsApp…');
-  };
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setShareNote('Copied! Paste it anywhere.');
-    } catch {
-      setShareNote('Could not copy: select the text above instead.');
-    }
-  };
 
   return (
     <main className="app">
@@ -228,22 +215,7 @@ function DailyResult({ day, tiles, justFinished, guest, signedIn }) {
         </pre>
       </section>
 
-      <section className="daily-share card" aria-label="Share">
-        <pre className="daily-share__text">{text}</pre>
-        <div className="btn-row">
-          <button type="button" className="btn btn--green" onClick={share}>
-            Share
-          </button>
-          <button type="button" className="btn btn--panel" onClick={copy}>
-            Copy
-          </button>
-        </div>
-        {shareNote && (
-          <p className="daily-share__note" role="status">
-            {shareNote}
-          </p>
-        )}
-      </section>
+      <SharePanel text={text} />
 
       <AnswerReveal answer={day.result?.answer} round={day.round} />
       {day.xp ? (

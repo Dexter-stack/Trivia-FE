@@ -1,3 +1,6 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    { "source": "/c/:code", "destination": "/api/challenge?code=:code" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
 }

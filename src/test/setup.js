@@ -2,7 +2,9 @@ import '@testing-library/jest-dom/vitest';
 import { beforeEach, vi } from 'vitest';
 
 // No test should see storage left behind by another.
-beforeEach(() => localStorage.clear());
+// (The edge function tests in api/ run without a browser.)
+const browser = typeof window !== 'undefined';
+beforeEach(() => browser && localStorage.clear());
 
 // Tests run with reduced motion (final screens at once) unless a test turns it off.
 export function setReducedMotion(reduce) {
@@ -15,7 +17,7 @@ export function setReducedMotion(reduce) {
     removeListener() {},
   });
 }
-beforeEach(() => setReducedMotion(true));
+beforeEach(() => browser && setReducedMotion(true));
 
 // Home's daily card loads GET /api/daily: keep tests off the network (the card
 // then stays hidden). The daily screen and card tests pass their own loaders.
