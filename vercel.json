@@ -1,4 +1,7 @@
 {
+  "functions": {
+    "api/og.js": { "includeFiles": "api/_fonts/**" }
+  },
   "rewrites": [
     { "source": "/c/:code", "destination": "/api/challenge?code=:code" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
