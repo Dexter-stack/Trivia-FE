@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth, useOptionalAuth } from '../auth/AuthContext';
 import { sound } from '../sound/sound';
 import { useSoundSettings } from '../sound/useSound';
 import { howTo } from '../howto/howtoStore';
 
 const pct = (v) => Math.round(v * 100);
 
-/** Music and effects volume, plus mute. A small non-modal panel under the gear button. */
-function SoundSettings({ id, onClose, returnFocusTo }) {
+/** Music and effects volume, mute, and Log out when signed in. A small non-modal panel under the gear button. */
+function SettingsPanel({ id, onClose, returnFocusTo }) {
   const settings = useSoundSettings();
+  const auth = useOptionalAuth();
   const panelRef = useRef(null);
 
   useEffect(() => {
@@ -32,7 +33,7 @@ function SoundSettings({ id, onClose, returnFocusTo }) {
   }, [onClose, returnFocusTo]);
 
   return (
-    <div ref={panelRef} id={id} className="sound-panel card" role="dialog" aria-label="Sound settings">
+    <div ref={panelRef} id={id} className="sound-panel card" role="dialog" aria-label="Settings">
       <h2 className="sound-panel__title">Sound</h2>
       <label className="sound-panel__check">
         <input type="checkbox" checked={!settings.muted} onChange={(e) => sound.setMuted(!e.target.checked)} />
@@ -74,6 +75,24 @@ function SoundSettings({ id, onClose, returnFocusTo }) {
           <input type="checkbox" checked={settings.vibrate} onChange={(e) => sound.setVibrate(e.target.checked)} />
           Vibration
         </label>
+      )}
+      {auth?.user && (
+        <div className="sound-panel__account">
+          <p>
+            Signed in as <b>{auth.user.name}</b>
+            {auth.user.is_guest ? ' (guest)' : ''}
+          </p>
+          <button
+            type="button"
+            className="btn btn--small btn--panel btn--block"
+            onClick={() => {
+              onClose();
+              auth.logout();
+            }}
+          >
+            Log out
+          </button>
+        </div>
       )}
       <button
         type="button"
@@ -120,24 +139,25 @@ export function HeaderControls({ howToPlay = true }) {
         onClick={() => setPanel((p) => !p)}
         aria-expanded={panel}
         aria-controls={panel ? panelId : undefined}
-        aria-label="Sound settings"
+        aria-label="Settings"
       >
         <span aria-hidden="true">⚙︎</span>
       </button>
-      {panel && <SoundSettings id={panelId} onClose={closePanel} returnFocusTo={gearRef} />}
+      {panel && <SettingsPanel id={panelId} onClose={closePanel} returnFocusTo={gearRef} />}
     </div>
   );
 }
 
 /**
- * The slim header above every screen. The landing page shows the same
- * controls in its own top bar instead.
+ * The slim header above every screen. The landing page and Home show the
+ * same controls in their own header instead.
  */
 export default function TopBar() {
   const { pathname, search } = useLocation();
   const { status } = useAuth();
-  const landing = pathname === '/' && status === 'anonymous' && !new URLSearchParams(search).has('pin');
-  if (landing) return null;
+  const front = pathname === '/' && !new URLSearchParams(search).has('pin');
+  // Signed out: the landing page. Signed in (accounts and guests): Home.
+  if (front && (status === 'anonymous' || status === 'authed')) return null;
   return (
     <header className={`topbar${pathname.startsWith('/admin') ? ' topbar--wide' : ''}`}>
       <HeaderControls />

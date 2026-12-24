@@ -97,24 +97,38 @@ function XpRank({ me, boardId, scope, state }) {
   );
 }
 
-function Rows({ entries, meId, score, sub }) {
+/** The list. The player's own row is highlighted and carries the gap line ("120 stars to pass Ada"). */
+function Rows({ entries, meId, score, sub, gap = null }) {
   return (
     <section aria-label="Top players">
       <ol className="board">
         {entries.map((e) => (
-          <li key={e.id} className={e.id === meId ? 'is-me' : undefined}>
+          <li key={e.id} className={e.id === meId ? 'is-me' : undefined} aria-current={e.id === meId ? 'true' : undefined}>
             <span className={`rank${e.rank <= 3 ? ` rank--${e.rank}` : ''}`}>{e.rank}</span>
             <Avatar id={e.id} name={e.name} />
             <span className="board__name">
               {e.name}
               {e.id === meId && ' (you)'}
               <small className="board__sub">{sub(e)}</small>
+              {e.id === meId && gap && <small className="board__gap">{gap}</small>}
             </span>
             <span className="board__score">{score(e)}</span>
           </li>
         ))}
       </ol>
     </section>
+  );
+}
+
+/** The friends board with only the player: invite someone through a challenge link (made after a game). */
+function LonelyFriends() {
+  return (
+    <div className="board-empty">
+      <p className="screen-message">Play a room or a challenge with someone to see them here.</p>
+      <Link className="btn btn--green" to="/solo" state={{ challenge: true }}>
+        <span aria-hidden="true">🧩 </span>Challenge a friend
+      </Link>
+    </div>
   );
 }
 
@@ -165,23 +179,31 @@ function StatePicker({ viewing, mine, onView, onSave }) {
 
 function BoardBody({ boardId, board, scope, state }) {
   const { user } = useAuth();
+  // In the list already: highlight the row instead of the big rank card.
+  const listed = user != null && board.entries.some((e) => e.id === user.id);
   if (boardId === 'points') {
     return (
       <>
-        <PointsRank me={board.me} />
+        {!listed && <PointsRank me={board.me} />}
         {board.entries.length === 0 ? (
           <p className="screen-message">No finished matches yet. Play one to get on the board!</p>
         ) : (
-          <Rows entries={board.entries} meId={user?.id} score={(e) => fmt(e.totalPoints)} sub={statsLine} />
+          <Rows
+            entries={board.entries}
+            meId={user?.id}
+            score={(e) => fmt(e.totalPoints)}
+            sub={statsLine}
+            gap={listed && board.me ? gapLine(board.me, 'point') : null}
+          />
         )}
       </>
     );
   }
 
   const others = board.entries.filter((e) => e.id !== user?.id);
+  const lonely = scope === 'friends' && others.length === 0;
   let empty = null;
-  if (scope === 'friends' && others.length === 0) empty = 'Play a room or a challenge with someone to see them here.';
-  else if (board.entries.length === 0) {
+  if (!lonely && board.entries.length === 0) {
     const where = scope === 'state' ? ` in ${stateName(state)}` : '';
     empty =
       boardId === 'today'
@@ -193,15 +215,17 @@ function BoardBody({ boardId, board, scope, state }) {
 
   return (
     <>
-      <XpRank me={board.me} boardId={boardId} scope={scope} state={state} />
+      {!listed && <XpRank me={board.me} boardId={boardId} scope={scope} state={state} />}
       {board.entries.length > 0 && (
         <Rows
           entries={board.entries}
           meId={user?.id}
           score={(e) => `⭐ ${fmt(e.xp)}`}
           sub={(e) => (e.level != null ? `Level ${e.level}${e.rankTitle ? ` · ${e.rankTitle}` : ''}` : '')}
+          gap={listed && board.me?.rank != null ? gapLine(board.me, 'star') : null}
         />
       )}
+      {lonely && <LonelyFriends />}
       {empty && <p className="screen-message">{empty}</p>}
     </>
   );

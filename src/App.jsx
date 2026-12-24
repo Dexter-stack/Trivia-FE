@@ -18,10 +18,11 @@ const LeaderboardScreen = lazy(() => import('./screens/LeaderboardScreen'));
 const PuzzlesScreen = lazy(() => import('./admin/PuzzlesScreen'));
 const PuzzleEditScreen = lazy(() => import('./admin/PuzzleEditScreen'));
 
-/** Account holders get the home screen; guests join (another) game with a PIN. */
+/** Accounts and guests get the home screen (guests without account-only stats). A guest opening /?pin=CODE gets the join form. */
 function Home() {
   const { user } = useAuth();
-  return user?.is_guest ? <JoinScreen /> : <HomeScreen />;
+  const [params] = useSearchParams();
+  return user?.is_guest && params.has('pin') ? <JoinScreen /> : <HomeScreen />;
 }
 
 /** Signed out: the landing page, or straight to the join form when a room link brought a PIN. */

@@ -61,7 +61,10 @@ describe('auth flow', () => {
     authApi.fetchMe.mockResolvedValue({ id: 1, name: 'Ann' });
     authApi.logout.mockResolvedValue();
     renderApp('/');
-    await user.click(await screen.findByRole('button', { name: 'Log out' }));
+    // Log out lives in the settings panel of Home's header.
+    await screen.findByText('Hi, Ann');
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Guess the picture. Beat your friends.' })).toBeInTheDocument();
     expect(getToken()).toBeNull();
   });
@@ -77,7 +80,7 @@ describe('auth flow', () => {
     await user.type(screen.getByLabelText('Email'), 'admin@example.com');
     await user.type(screen.getByLabelText('Password'), 'password');
     await user.click(screen.getByRole('button', { name: 'Log in' }));
-    expect(await screen.findByText('Hi, Quiz Master')).toBeInTheDocument();
+    expect(await screen.findByText('Hi, Quiz')).toBeInTheDocument();
     expect(authApi.login).toHaveBeenCalledWith('admin@example.com', 'password', 'guest-tok');
     expect(getToken()).toBe('tok-admin');
   });

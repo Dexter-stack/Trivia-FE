@@ -42,10 +42,22 @@ describe('leaderboard screen', () => {
     expect(rows[1]).toHaveTextContent('Ann (you)');
     expect(rows[1]).toHaveClass('is-me');
     expect(rows[2]).toHaveTextContent('Chioma0 wins · 1 match1,200'); // ties share a rank
-    const mine = within(screen.getByRole('region', { name: 'Your rank' }));
-    expect(mine.getByText("You're 2nd")).toBeInTheDocument();
-    expect(mine.getByLabelText('Total points 1200')).toBeInTheDocument();
-    expect(mine.getByText('301 points to pass Bob')).toBeInTheDocument();
+    // In the list: my row is highlighted and carries the gap; no big rank card.
+    expect(rows[1]).toHaveAttribute('aria-current', 'true');
+    expect(within(rows[1]).getByText('301 points to pass Bob')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Your rank' })).not.toBeInTheDocument();
+  });
+
+  it('shows the rank card only when my row is not in the list', async () => {
+    const me = { ...entry(51, 1, 'Ann', 90, 0, 1), next: { id: 9, name: 'Dayo', score: 100, gap: 11 } };
+    leaderboardApi.fetchLeaderboard.mockResolvedValue({ entries: [entry(1, 2, 'Bob', 1500, 2, 3)], me });
+    renderApp('/leaderboard?board=points');
+
+    const mine = within(await screen.findByRole('region', { name: 'Your rank' }));
+    expect(mine.getByText("You're 51st")).toBeInTheDocument();
+    expect(mine.getByLabelText('Total points 90')).toBeInTheDocument();
+    expect(mine.getByText('11 points to pass Dayo')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Top players' })).queryByText(/\(you\)/)).not.toBeInTheDocument();
   });
 
   it('shows an empty board and an unranked player', async () => {
@@ -63,7 +75,7 @@ describe('leaderboard screen', () => {
     renderApp('/leaderboard?board=points');
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many requests.');
     await user.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText("You're 1st")).toBeInTheDocument();
+    expect(await screen.findByText('Ann (you)')).toBeInTheDocument();
   });
 
   it('shows guests the sign-up prompt on 403 account_required', async () => {
@@ -89,11 +101,9 @@ describe('leaderboard screen', () => {
     expect(await screen.findByRole('tab', { name: 'This week' })).toHaveAttribute('aria-selected', 'true');
     const rows = within(await screen.findByRole('region', { name: 'Top players' })).getAllByRole('listitem');
     expect(rows[0]).toHaveTextContent('BobLevel 4⭐ 900');
-    expect(rows[1]).toHaveTextContent('Ann (you)Level 3⭐ 640');
-    const mine = within(screen.getByRole('region', { name: 'Your rank' }));
-    expect(mine.getByText("You're 2nd")).toBeInTheDocument();
-    expect(mine.getByLabelText('640 stars')).toBeInTheDocument();
-    expect(mine.getByText('261 stars to pass Bob')).toBeInTheDocument();
+    expect(rows[1]).toHaveTextContent('Ann (you)Level 3261 stars to pass Bob⭐ 640');
+    expect(rows[1]).toHaveClass('is-me');
+    expect(screen.queryByRole('region', { name: 'Your rank' })).not.toBeInTheDocument();
     expect(screen.getByText(/Stars earned this week · resets/)).toBeInTheDocument();
     expect(leaderboardApi.fetchXpLeaderboard).toHaveBeenCalledWith('weekly', { state: null });
     expect(leaderboardApi.fetchLeaderboard).not.toHaveBeenCalled();
@@ -155,7 +165,7 @@ describe('leaderboard screen', () => {
     await user.click(await screen.findByRole('button', { name: 'My state' }));
     expect(screen.getByText('Pick a state to see its board.')).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Pick your state'), 'lagos');
-    expect(await screen.findByText("You're 1st in Lagos")).toBeInTheDocument();
+    expect(await screen.findByText('Ann (you)')).toBeInTheDocument();
     expect(leaderboardApi.fetchXpLeaderboard).toHaveBeenLastCalledWith('weekly', { state: 'lagos' });
 
     await user.click(screen.getByRole('button', { name: 'Set Lagos as my state' }));
@@ -163,7 +173,7 @@ describe('leaderboard screen', () => {
     expect(await screen.findByText('Your state: Lagos')).toBeInTheDocument();
   });
 
-  it('shows the friends board, and who to play with when it is empty', async () => {
+  it('shows the friends board, and a challenge button when only I am on it', async () => {
     const user = userEvent.setup();
     leaderboardApi.fetchXpLeaderboard.mockResolvedValue({
       period: 'weekly',
@@ -175,8 +185,18 @@ describe('leaderboard screen', () => {
     await user.click(await screen.findByRole('button', { name: 'Friends' }));
 
     expect(await screen.findByText('Play a room or a challenge with someone to see them here.')).toBeInTheDocument();
-    expect(screen.getByText("You're 1st among friends")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Challenge a friend' })).toHaveAttribute('href', '/solo');
+    expect(screen.getByText('Ann (you)')).toBeInTheDocument();
     expect(leaderboardApi.fetchXpLeaderboard).toHaveBeenLastCalledWith('weekly', { friends: true });
     expect(screen.getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('takes "Challenge a friend" to solo, which says how the link is made', async () => {
+    const user = userEvent.setup();
+    leaderboardApi.fetchXpLeaderboard.mockResolvedValue({ period: 'weekly', resetsAt: null, entries: [], me: { rank: null, id: 1, name: 'Ann', xp: 0, level: 1, inScope: true, next: null } });
+    renderApp('/leaderboard?scope=friends');
+
+    await user.click(await screen.findByRole('link', { name: 'Challenge a friend' }));
+    expect(await screen.findByText('Finish a game, then send your challenge link.')).toBeInTheDocument();
   });
 });

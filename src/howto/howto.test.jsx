@@ -77,9 +77,9 @@ describe('header controls', () => {
     expect(mute).toHaveAttribute('aria-pressed', 'true');
     expect(JSON.parse(localStorage.getItem('rebus.sound')).muted).toBe(true);
 
-    const gear = screen.getByRole('button', { name: 'Sound settings' });
+    const gear = screen.getByRole('button', { name: 'Settings' });
     await user.click(gear);
-    const panel = within(screen.getByRole('dialog', { name: 'Sound settings' }));
+    const panel = within(screen.getByRole('dialog', { name: 'Settings' }));
     expect(panel.getByLabelText('Sound on')).not.toBeChecked();
     fireEvent.change(panel.getByLabelText(/Music/), { target: { value: '50' } });
     fireEvent.change(panel.getByLabelText(/Effects/), { target: { value: '30' } });
@@ -87,7 +87,7 @@ describe('header controls', () => {
     expect(panel.getByLabelText(/Music/)).toHaveAttribute('aria-valuetext', '50%');
 
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog', { name: 'Sound settings' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Settings' })).not.toBeInTheDocument();
     expect(gear).toHaveFocus();
     // Restore the defaults for other tests in this file.
     await user.click(mute);

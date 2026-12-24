@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import Hud from '../components/Hud';
 import RoundMeta from '../components/RoundMeta';
 import AnswerBar from '../components/AnswerBar';
@@ -52,6 +52,8 @@ export default function SoloGame({ api = soloApi }) {
   const [category, setCategory] = useState(null);
   const starting = useRef(false);
   const categories = useCategories(api.categories);
+  // From the leaderboard's "Challenge a friend": a link is made after a game.
+  const challenging = Boolean(useLocation().state?.challenge);
 
   const start = useCallback(async () => {
     if (starting.current) return; // one request at a time
@@ -81,6 +83,11 @@ export default function SoloGame({ api = soloApi }) {
           <h2 className="title" style={{ fontSize: '1.4rem', textAlign: 'left' }}>
             Practise solo
           </h2>
+          {challenging && (
+            <p className="subtitle" role="status" style={{ textAlign: 'left' }}>
+              Finish a game, then send your challenge link.
+            </p>
+          )}
           <CategoryPicker value={category} onChange={setCategory} data={categories.data} status={categories.status} name="solo-category" />
           <button type="button" className="btn btn--green btn--big btn--block" onClick={start}>
             Start
