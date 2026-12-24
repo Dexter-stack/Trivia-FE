@@ -1,29 +1,91 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { createRoom, joinRoom } from '../api/rooms';
+import { fetchDaily } from '../api/daily';
+import { claimDailyCoins, fetchCoins } from '../api/coins';
 import Avatar from '../components/Avatar';
+import BottomSheet from '../components/BottomSheet';
 import RejoinCard from '../components/RejoinCard';
-import DailyCard from '../daily/DailyCard';
-import { LevelBar } from '../xp/XpCard';
-import { fmt } from '../ui/look';
+import { HeaderControls } from '../components/TopBar';
+import DailyCard, { useDaily } from '../daily/DailyCard';
 import HostMatchForm from '../multiplayer/HostMatchForm';
-import CoinCard from '../coins/CoinCard';
+import StatsRow from '../home/StatsRow';
+import { CoinsSheet, HostNeedsAccount, LevelSheet } from '../home/HomeSheets';
+import { sound } from '../sound/sound';
 
+/** The server calls Home makes. Tests pass fakes. */
+export const homeApi = {
+  daily: () => fetchDaily(),
+  wallet: () => fetchCoins(),
+  claim: () => claimDailyCoins(),
+};
 
 const cleanCode = (value) => value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 
-export default function HomeScreen() {
-  const { user, logout, updateUser } = useAuth();
+/** "Ada" from "Ada Lovelace". */
+const firstName = (name) => String(name ?? '').trim().split(/\s+/)[0] || 'player';
+
+/** Coins (accounts only): the wallet, loaded once, and today's Collect. */
+function useWallet(api, enabled) {
+  const [wallet, setWallet] = useState(null);
+  const [collecting, setCollecting] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let live = true;
+    api.wallet().then(
+      (w) => live && setWallet(w),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [api, enabled]);
+
+  const collect = async () => {
+    setCollecting(true);
+    setError(null);
+    try {
+      const next = await api.claim();
+      setWallet(next);
+      if (next.earned > 0) sound.play('correct');
+      return next;
+    } catch (err) {
+      setError(err?.message || 'Could not collect your coins.');
+      return null;
+    } finally {
+      setCollecting(false);
+    }
+  };
+
+  return { wallet, collecting, error, collect };
+}
+
+/**
+ * Home, for accounts and guests: header, stats (accounts only), today's
+ * puzzle, then the three ways to play. Hosting and joining open in sheets.
+ */
+export default function HomeScreen({ api = homeApi }) {
+  const { user, updateUser } = useAuth();
   const navigate = useNavigate();
+  const account = Boolean(user) && !user.is_guest;
+  const isAdmin = Boolean(user?.is_admin);
+  const day = useDaily(api.daily);
+  const coins = useWallet(api, account);
+  const [sheet, setSheet] = useState(null); // 'level' | 'coins' | 'host' | 'join' | null
+  const close = useCallback(() => setSheet(null), []);
+
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(null); // 'create' | 'join' | null
   const [error, setError] = useState(null);
   const [createError, setCreateError] = useState(null);
-  const isAdmin = Boolean(user?.is_admin);
-  // Any signed-in member can host (Home is only for accounts; guests get the
-  // join screen). Members play in their own match by default; admins run it.
-  const canHost = Boolean(user) && !user.is_guest;
+
+  const collect = async () => {
+    const next = await coins.collect();
+    if (next) updateUser({ coins: next.coins });
+  };
 
   const run = async (kind, action) => {
     const showError = kind === 'create' ? setCreateError : setError;
@@ -48,72 +110,80 @@ export default function HomeScreen() {
     return run('join', () => joinRoom(code));
   };
 
-  return (
-    <main className="app">
-      <p className="brand">[ REBUS PUZZLE GAME ]</p>
-      <div className="home-top">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {user && <Avatar id={user.id} name={user.name} large />}
-          <span className="home-greeting">Hi, {user?.name ?? 'player'}</span>
-        </div>
-        <button type="button" className="btn btn--panel btn--small" onClick={logout}>
-          Log out
-        </button>
-      </div>
+  const streak = account && day?.streak ? day.streak.current : null;
 
-      {user?.xp?.eligible && user.xp.level != null && (
-        <section className="card xp-home" aria-label="Your level">
-          <LevelBar level={user.xp.level} into={user.xp.into} forNext={user.xp.forNext} rankTitle={user.xp.rankTitle} nextRank={user.xp.nextRank} />
-          <p className="xp-home__total">
-            ⭐ {fmt(user.xp.total)} stars in total ·{' '}
-            <Link className="link-btn" to="/leaderboard?board=weekly">
-              Star leaderboard
-            </Link>
-          </p>
-        </section>
+  return (
+    <main className="app home">
+      <header className="home-head">
+        <div className="home-head__who">
+          {user && <Avatar id={user.id} name={user.name} />}
+          <span className="home-head__name">Hi, {firstName(user?.name)}</span>
+        </div>
+        <HeaderControls />
+      </header>
+
+      {account ? (
+        <StatsRow
+          xp={user.xp}
+          wallet={coins.wallet}
+          streak={streak}
+          collecting={coins.collecting}
+          onLevel={() => setSheet('level')}
+          onCoins={() => setSheet('coins')}
+          onCollect={collect}
+        />
+      ) : (
+        <p className="home-guest">
+          <Link to="/signup" state={{ from: '/' }}>
+            Sign up
+          </Link>{' '}
+          to save your stars, coins and streak.
+        </p>
       )}
 
-      {canHost && <CoinCard onCoins={(coins) => updateUser({ coins })} />}
-      <DailyCard />
       {user && <RejoinCard userId={user.id} />}
+      <DailyCard day={day} />
 
-      <form className="card form" onSubmit={join} aria-label="Join a room">
-        <span className="label">Join with room code</span>
-        <div className="join-row">
-          <label className="field">
-            <span className="sr-only">Room code</span>
-            <input
-              className="code-input"
-              value={code}
-              onChange={(e) => setCode(cleanCode(e.target.value))}
-              autoCapitalize="characters"
-              autoComplete="off"
-              spellCheck="false"
-              placeholder="ABC234"
-              aria-label="Room code"
-            />
-          </label>
-          <button type="submit" className="btn btn--blue" disabled={busy !== null}>
-            {busy === 'join' ? 'Joining…' : 'Join room'}
+      <nav className="home-play" aria-label="Play">
+        <Link className="btn btn--yellow btn--block" to="/solo">
+          <span aria-hidden="true">🧩 </span>Play solo
+        </Link>
+        <button type="button" className="btn btn--green btn--block" onClick={() => setSheet('host')}>
+          <span aria-hidden="true">🎮 </span>Host a match
+        </button>
+        {account ? (
+          <button type="button" className="btn btn--blue btn--block" onClick={() => setSheet('join')}>
+            <span aria-hidden="true">🔢 </span>Join with code
           </button>
-        </div>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
+        ) : (
+          // A guest's join needs a name too: the join screen has both.
+          <Link className="btn btn--blue btn--block" to="/join">
+            <span aria-hidden="true">🔢 </span>Join with code
+          </Link>
         )}
-      </form>
+      </nav>
 
-      {canHost && (
-        <>
-          <div className="divider">or</div>
-          <section className="panel" aria-label="Create a room" style={{ padding: 16 }}>
-            <h2 className="title" style={{ fontSize: '1.4rem', textAlign: 'left' }}>
-              Host a match
-            </h2>
-            <p className="subtitle" style={{ textAlign: 'left', margin: '4px 0 14px' }}>
-              Up to 20 players join with your code and race on the same puzzles.
-            </p>
+      <div className="grow" />
+      <footer className="home-foot">
+        <Link className="link-btn" to="/leaderboard">
+          <span aria-hidden="true">🏆 </span>Leaderboard
+        </Link>
+        {isAdmin && (
+          <Link className="link-btn" to="/admin/puzzles">
+            Manage puzzles
+          </Link>
+        )}
+      </footer>
+
+      {account && <LevelSheet open={sheet === 'level'} onClose={close} xp={user.xp} />}
+      {account && (
+        <CoinsSheet open={sheet === 'coins'} onClose={close} wallet={coins.wallet} collecting={coins.collecting} onCollect={collect} error={coins.error} />
+      )}
+
+      {account ? (
+        <BottomSheet open={sheet === 'host'} onClose={close} title="Host a match" dark>
+          <p className="sheet__note">Up to 20 players join with your code and race on the same puzzles.</p>
+          <section aria-label="Create a room">
             <HostMatchForm
               isAdmin={isAdmin}
               busy={busy !== null}
@@ -121,22 +191,39 @@ export default function HomeScreen() {
               onCreate={(settings) => run('create', () => createRoom(settings))}
             />
           </section>
-        </>
+        </BottomSheet>
+      ) : (
+        <HostNeedsAccount open={sheet === 'host'} onClose={close} />
       )}
 
-      <div className="grow" />
-      <div className="btn-row">
-        <Link className="btn btn--blue" to="/leaderboard">
-          <span aria-hidden="true">🏆 </span>Leaderboard
-        </Link>
-        <Link className="btn btn--yellow" to="/solo">
-          Practise solo
-        </Link>
-      </div>
-      {isAdmin && (
-        <Link className="link-btn" to="/admin/puzzles" style={{ alignSelf: 'center', marginTop: 12 }}>
-          Manage puzzles
-        </Link>
+      {account && (
+        <BottomSheet open={sheet === 'join'} onClose={close} title="Join with code">
+          <form className="form" onSubmit={join} aria-label="Join a room">
+            <div className="join-row">
+              <label className="field">
+                <span className="label">Room code</span>
+                <input
+                  className="code-input"
+                  value={code}
+                  onChange={(e) => setCode(cleanCode(e.target.value))}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  spellCheck="false"
+                  placeholder="ABC234"
+                  aria-label="Room code"
+                />
+              </label>
+              <button type="submit" className="btn btn--blue" disabled={busy !== null}>
+                {busy === 'join' ? 'Joining…' : 'Join room'}
+              </button>
+            </div>
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
+          </form>
+        </BottomSheet>
       )}
     </main>
   );

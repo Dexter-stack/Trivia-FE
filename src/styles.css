@@ -2871,3 +2871,260 @@ a {
   color: var(--ink-soft);
   font-weight: 700;
 }
+
+/* ---------- Home (decluttered) ---------- */
+.home {
+  gap: 12px;
+}
+.home-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+}
+.home-head__who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.home-head__name {
+  overflow: hidden;
+  font-family: var(--display);
+  font-size: 1.35rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.home-head .topbar__controls {
+  flex-shrink: 0;
+}
+.home-guest {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  color: var(--on-dark-soft);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+.home-guest a {
+  color: var(--yellow);
+}
+
+.stats {
+  display: grid;
+  gap: 8px;
+}
+.stats__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.stats__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--lav);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 0.95rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 3px 0 var(--lav-2);
+  cursor: pointer;
+}
+.stats__chip--plain {
+  cursor: default;
+}
+.stats__chip:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+.stats__lv {
+  font-family: var(--display);
+  font-weight: 400;
+}
+.stats__rank {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+.stats__collect {
+  flex: none;
+  margin-left: auto;
+  min-height: 38px;
+  padding-inline: 14px;
+  white-space: nowrap;
+}
+.stats__row {
+  flex-wrap: nowrap;
+}
+.stats__chip {
+  flex: none;
+}
+/* Small phones: tighter chips, and "Collect" without the amount (the coins sheet has it). */
+@media (max-width: 380px) {
+  .stats__row { gap: 6px; }
+  .stats__chip { padding-inline: 10px; gap: 4px; }
+  .stats__collect { padding-inline: 12px; }
+  .stats__collect-amt { display: none; }
+}
+.daily-card--main .btn {
+  justify-self: stretch;
+  width: 100%;
+}
+.stats__bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--panel);
+}
+.stats__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--blue), var(--teal));
+  transform-origin: left;
+}
+
+.daily-card--main {
+  display: grid;
+  justify-content: stretch;
+  gap: 12px;
+}
+.daily-card--done {
+  padding: 10px 14px;
+}
+.daily-card__line {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.05rem;
+}
+.daily-card__streak {
+  font-family: var(--body);
+  font-size: 0.9rem;
+  font-weight: 900;
+  color: var(--ink-soft);
+}
+
+.home-play {
+  display: grid;
+  gap: 10px;
+}
+.home-foot {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* Bottom sheets */
+.sheet {
+  display: grid;
+  gap: 12px;
+  border-radius: var(--radius) var(--radius) var(--radius-md) var(--radius-md);
+  animation: sheet-up 0.22s ease-out both;
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: none;
+  }
+}
+/* The host form was made for the indigo page, so its sheet keeps that look. */
+.sheet--dark {
+  background: var(--bg);
+  color: var(--on-dark);
+  box-shadow: 0 -2px 0 var(--panel-2);
+}
+.sheet--dark .sheet__note,
+.sheet--dark .label {
+  color: var(--on-dark-soft);
+}
+.sheet--dark .sheet__close {
+  background: var(--panel-2);
+  color: var(--on-dark);
+}
+.sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sheet__head h2 {
+  margin: 0;
+}
+.sheet__close {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--lav-2);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+.sheet__body {
+  display: grid;
+  gap: 12px;
+}
+.sheet__facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+  font-weight: 700;
+}
+.sheet__sub {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.05rem;
+}
+.sheet__note {
+  margin: 0;
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+.sheet__balance {
+  margin: 0;
+  font-weight: 800;
+}
+.sound-panel__account {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 2px solid var(--lav-2);
+  font-size: 0.9rem;
+}
+.sound-panel__account p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.board__gap {
+  display: block;
+  color: var(--yellow);
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+.board li.is-me {
+  box-shadow: 0 0 0 3px var(--yellow);
+}
+.board li.is-me .board__gap {
+  color: var(--blue-lip);
+}
+.board-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}

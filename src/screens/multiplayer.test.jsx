@@ -81,6 +81,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Home's "Host a match" opens the host settings in a sheet. */
+async function openHost() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Host a match' }));
+}
+
 describe('home', () => {
   it('admins create a room with the default settings and host it without joining', async () => {
     const user = userEvent.setup();
@@ -89,6 +94,7 @@ describe('home', () => {
     roomsApi.createRoom.mockResolvedValue(toRoom(raw));
     mockHostedRoom(raw);
     renderApp('/');
+    await openHost();
 
     expect(await screen.findByRole('radio', { name: '10 rounds' })).toBeChecked();
     expect(screen.getByRole('radio', { name: '30 sec' })).toBeChecked();
@@ -114,6 +120,7 @@ describe('home', () => {
     roomsApi.createRoom.mockResolvedValue(toRoom(raw));
     mockHostedRoom(raw);
     renderApp('/');
+    await openHost();
 
     await user.click(await screen.findByRole('radio', { name: /Football/ }));
     // A category plays all of its puzzles: no difficulty to pick
@@ -143,6 +150,7 @@ describe('home', () => {
     const msg = 'Food is coming soon: it has 8 of the 15 puzzles it needs.';
     roomsApi.createRoom.mockRejectedValue(new ApiError(msg, 422, { category: [msg] }));
     renderApp('/');
+    await openHost();
 
     // Mix at Standard has 12 puzzles: 15 rounds is off, and 15 drops to 10
     await user.click(await screen.findByRole('radio', { name: '15 rounds' }));
@@ -158,6 +166,7 @@ describe('home', () => {
     signIn(host);
     categoriesApi.fetchCategories.mockRejectedValue(new Error('offline'));
     renderApp('/');
+    await openHost();
 
     expect(await screen.findByText('Could not load the categories, so Mix it is.')).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /^Mix\s?Every category/ })).toBeChecked();
@@ -171,6 +180,7 @@ describe('home', () => {
     roomsApi.createRoom.mockResolvedValue(toRoom(raw));
     mockRoom(raw);
     renderApp('/');
+    await openHost();
 
     const play = await screen.findByRole('checkbox', { name: /I'll play too/ });
     expect(play).toBeChecked();
@@ -192,7 +202,9 @@ describe('home', () => {
     roomsApi.joinRoom.mockRejectedValueOnce(new ApiError('This room is full.', 422));
     renderApp('/');
 
-    await user.type(await screen.findByLabelText('Room code'), 'abc-234');
+    // "Join with code" opens the code form in a sheet.
+    await user.click(await screen.findByRole('button', { name: 'Join with code' }));
+    await user.type(screen.getByLabelText('Room code'), 'abc-234');
     expect(screen.getByLabelText('Room code')).toHaveValue('ABC234');
     await user.click(screen.getByRole('button', { name: 'Join room' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('This room is full.');
@@ -728,12 +740,30 @@ describe('guest join (PIN + name, no account)', () => {
     expect(roomsApi.joinAsGuest).not.toHaveBeenCalled();
   });
 
-  it('a returning guest sees the join screen with their name, not the account home', async () => {
+  it('a returning guest gets Home without account stats, and joins on the join screen with their name', async () => {
+    const user = userEvent.setup();
     signIn(sam);
     renderApp('/');
+    expect(await screen.findByText('Hi, Sam')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Your stats' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign up' })).toHaveAttribute('href', '/signup');
+
+    // Hosting needs an account.
+    await user.click(screen.getByRole('button', { name: 'Host a match' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Host a match' }));
+    expect(sheet.getByText(/You need an account to host/)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Create a room' })).not.toBeInTheDocument();
+    await user.click(sheet.getByRole('button', { name: 'Close' }));
+
+    await user.click(screen.getByRole('link', { name: 'Join with code' }));
     expect(await screen.findByRole('heading', { name: 'Join a game' })).toBeInTheDocument();
     expect(screen.getByLabelText('Your name')).toHaveValue('Sam');
-    expect(screen.queryByRole('region', { name: 'Create a room' })).not.toBeInTheDocument();
+  });
+
+  it('a guest opening a room link with ?pin gets the join form with the PIN', async () => {
+    signIn(sam);
+    renderApp('/?pin=XYZ789');
+    expect(await screen.findByLabelText('Game PIN')).toHaveValue('XYZ789');
   });
 
   it('a returning guest keeps one identity: the saved token goes with the next join', async () => {
@@ -743,7 +773,7 @@ describe('guest join (PIN + name, no account)', () => {
     // Reusing a guest: the server answers token null, so the saved one is kept
     roomsApi.joinAsGuest.mockResolvedValue({ token: 'tok', user: { ...sam, name: 'Sammy' }, room: toRoom(raw) });
     mockRoom(raw, { meId: 12 });
-    renderApp('/');
+    renderApp('/join');
 
     await user.type(await screen.findByLabelText('Game PIN'), 'XYZ789');
     await user.clear(screen.getByLabelText('Your name'));
@@ -902,10 +932,14 @@ describe('XP', () => {
     expect(game.queryByText(/Level up/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Back to Home' }));
-    const level = within(await screen.findByRole('region', { name: 'Your level' }));
-    expect(level.getByText('Level 3')).toBeInTheDocument();
-    expect(level.getByText('⭐ 467 stars in total ·')).toBeInTheDocument();
-    expect(level.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '67');
+    const stats = within(await screen.findByRole('region', { name: 'Your stats' }));
+    expect(stats.getByText('Lv 3')).toBeInTheDocument();
+    expect(stats.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '67');
+    // The level sheet has the totals.
+    await user.click(stats.getByRole('button', { name: /^Level 3/ }));
+    const sheet = within(screen.getByRole('dialog', { name: /^Level 3/ }));
+    expect(sheet.getByText('433')).toBeInTheDocument(); // stars to level 4
+    expect(sheet.getByText('467')).toBeInTheDocument();
   });
 
   it('shows guests the sign-up message instead of XP', async () => {

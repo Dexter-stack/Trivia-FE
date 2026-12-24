@@ -175,9 +175,24 @@ describe('home daily card', () => {
         <DailyCard load={load} />
       </MemoryRouter>,
     );
+    // Done today: one slim line with the streak and "See result".
     const card = within(await screen.findByRole('region', { name: "Today's puzzle" }));
-    expect(card.getByText(/🔥 4-day streak · done for today ✓/)).toBeInTheDocument();
+    expect(card.getByText(/Daily #\d+ done/)).toBeInTheDocument();
+    expect(card.getByText(/🔥 4/)).toBeInTheDocument();
     expect(card.getByRole('link', { name: 'See result' })).toHaveAttribute('href', '/daily');
+    expect(card.queryByRole('link', { name: 'Play' })).not.toBeInTheDocument();
+  });
+
+  it('is the main card with a big Play button until today is done', () => {
+    const day = toDaily(serverDay({ streak: streakOf(2) }));
+    render(
+      <MemoryRouter>
+        <DailyCard day={day} />
+      </MemoryRouter>,
+    );
+    const card = within(screen.getByRole('region', { name: "Today's puzzle" }));
+    expect(card.getByText(/2-day streak/)).toBeInTheDocument();
+    expect(card.getByRole('link', { name: 'Play' })).toHaveAttribute('href', '/daily');
   });
 
   it('stays hidden when the day cannot load', async () => {

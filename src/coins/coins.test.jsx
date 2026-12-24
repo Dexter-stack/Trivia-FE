@@ -1,36 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import CoinCard from './CoinCard';
 import BuyFreeze from './BuyFreeze';
 import { ApiError } from '../api/client';
-
-const WALLET = { coins: 40, dailyLogin: { amount: 10, claimedToday: false }, prices: { firstTile: 30, eliminate: 15, streakFreeze: 100 } };
-
-describe('CoinCard', () => {
-  it('shows the balance and collects today\'s coins once', async () => {
-    const api = {
-      load: vi.fn().mockResolvedValue(WALLET),
-      claim: vi.fn().mockResolvedValue({ ...WALLET, coins: 50, earned: 10, dailyLogin: { amount: 10, claimedToday: true } }),
-    };
-    const onCoins = vi.fn();
-    render(<CoinCard api={api} onCoins={onCoins} />);
-
-    expect(await screen.findByText('40')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Collect 10 coins' }));
-
-    expect(await screen.findByText('Collected today ✓')).toBeInTheDocument();
-    expect(screen.getByText('50')).toBeInTheDocument();
-    expect(onCoins).toHaveBeenCalledWith(50);
-  });
-
-  it('stays hidden when the wallet cannot load', async () => {
-    const api = { load: vi.fn().mockRejectedValue(new Error('offline')), claim: vi.fn() };
-    const { container } = render(<CoinCard api={api} />);
-    await Promise.resolve();
-    expect(container).toBeEmptyDOMElement();
-  });
-});
 
 describe('BuyFreeze', () => {
   const streak = { current: 4, best: 4, freezes: 1, freezesMax: 2, freezePrice: 100 };
