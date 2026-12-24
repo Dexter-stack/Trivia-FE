@@ -112,3 +112,37 @@ describe('gameReducer', () => {
     expect(s.hint).toMatchObject({ status: 'error', error: 'offline' });
   });
 });
+
+describe('lifelines', () => {
+  const rounds = [{ id: 'r1', slots: 2, tiles: [] }, { id: 'r2', slots: 1, tiles: [] }];
+  const start = () => createInitialState(rounds, ['a', 'b', 'c', 'd']);
+
+  it('pins the first tile in slot 1, where Remove and Clear leave it', () => {
+    let s = gameReducer(start(), { type: 'PLACE', id: 'c' });
+    s = gameReducer(s, { type: 'PLACE', id: 'd' });
+    s = gameReducer(s, { type: 'LIFELINE_FIRST_TILE', roundId: 'r1', tileId: 'a' });
+    expect(s.answer).toEqual(['a', 'c']); // trimmed to the 2 slots
+    expect(s.pinned).toBe('a');
+
+    expect(gameReducer(s, { type: 'REMOVE', id: 'a' }).answer).toEqual(['a', 'c']);
+    expect(gameReducer(s, { type: 'CLEAR' }).answer).toEqual(['a']);
+  });
+
+  it('takes eliminated decoys out of the answer and stops them being placed', () => {
+    let s = gameReducer(start(), { type: 'PLACE', id: 'd' });
+    s = gameReducer(s, { type: 'LIFELINE_ELIMINATE', roundId: 'r1', eliminated: ['d'] });
+    expect(s.answer).toEqual([]);
+    expect(s.eliminated).toEqual(['d']);
+    expect(gameReducer(s, { type: 'PLACE', id: 'd' }).answer).toEqual([]);
+  });
+
+  it('ignore another round, and start fresh on the next one', () => {
+    const s = gameReducer(start(), { type: 'LIFELINE_FIRST_TILE', roundId: 'r2', tileId: 'a' });
+    expect(s.pinned).toBeNull();
+
+    let t = gameReducer(start(), { type: 'LIFELINE_ELIMINATE', roundId: 'r1', eliminated: ['d'] });
+    t = { ...t, status: 'correct' };
+    t = gameReducer(t, { type: 'NEXT', bank: ['x'] });
+    expect([t.pinned, t.eliminated]).toEqual([null, []]);
+  });
+});

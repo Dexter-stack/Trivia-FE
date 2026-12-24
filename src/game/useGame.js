@@ -78,6 +78,9 @@ export function useGame(rounds, check, { hint: fetchHint, giveUp: requestGiveUp 
     state,
     round,
     isLastRound: state.roundIndex === state.rounds.length - 1,
+    // Single-player lifelines, after the server sold them (see Lifelines.jsx).
+    pinFirstTile: (tileId) => dispatch({ type: 'LIFELINE_FIRST_TILE', roundId: round.id, tileId }),
+    eliminate: (ids) => dispatch({ type: 'LIFELINE_ELIMINATE', roundId: round.id, eliminated: ids }),
     place: (id) => dispatch({ type: 'PLACE', id }),
     remove: (id) => dispatch({ type: 'REMOVE', id }),
     clear: () => dispatch({ type: 'CLEAR' }),

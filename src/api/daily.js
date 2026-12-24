@@ -45,6 +45,9 @@ export function toDaily(body) {
           best: num(s.best),
           freezes: num(s.freezes),
           freezesMax: num(s.freezes_max, 1),
+          // Coins for one more freeze (null: not for sale), and the next streak that pays coins.
+          freezePrice: s.freeze_price == null ? null : num(s.freeze_price),
+          nextMilestone: s.next_milestone ? { days: num(s.next_milestone.days), coins: num(s.next_milestone.coins) } : null,
           playedToday: Boolean(s.played_today),
         }
       : null,
@@ -54,6 +57,7 @@ export function toDaily(body) {
     // Only in answer responses:
     correct: typeof d.correct === 'boolean' ? d.correct : null,
     xp: d.xp ? toXpEntry(d.xp) : null,
+    coinsEarned: num(d.coins_earned),
   };
 }
 

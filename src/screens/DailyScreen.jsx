@@ -19,9 +19,15 @@ import { useMusic } from '../sound/useSound';
 import { withColors, fmt } from '../ui/look';
 import { useAuth } from '../auth/AuthContext';
 import { profileFromEntry } from '../xp/xp';
+import { buyStreakFreeze } from '../api/coins';
+import BuyFreeze from '../coins/BuyFreeze';
 
 /** The server calls the daily screen makes. Tests pass fakes. */
-export const dailyApi = { load: () => fetchDaily(), answer: (tileIds) => answerDaily(tileIds) };
+export const dailyApi = {
+  load: () => fetchDaily(),
+  answer: (tileIds) => answerDaily(tileIds),
+  buyFreeze: (price) => buyStreakFreeze(price),
+};
 
 /**
  * Today's puzzle: 3 tries, checked on the server. Once the day is over it
@@ -76,7 +82,7 @@ function DailyDay({ initial, api, onReload }) {
   const [note, setNote] = useState(null); // { kind: 'wrong' | 'error', text }
   const [guideOpen, setGuideOpen] = useState(false);
   const [justFinished, setJustFinished] = useState(false);
-  const { user, setXp } = useAuth();
+  const { user, setXp, updateUser } = useAuth();
   const closeGuide = useCallback(() => setGuideOpen(false), []);
   useMusic(day.me.finished ? null : 'round');
 
@@ -105,6 +111,7 @@ function DailyDay({ initial, api, onReload }) {
       if (next.me.finished) setJustFinished(true);
       const profile = profileFromEntry(next.xp);
       if (profile) setXp(profile);
+      if (next.coinsEarned > 0 && user?.coins != null) updateUser({ coins: Number(user.coins) + next.coinsEarned });
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         onReload(); // finished elsewhere (another tab or device)
@@ -117,7 +124,21 @@ function DailyDay({ initial, api, onReload }) {
   };
 
   if (day.me.finished) {
-    return <DailyResult day={day} tiles={tiles} justFinished={justFinished} guest={!day.me.eligible} signedIn={Boolean(user)} />;
+    return (
+      <DailyResult
+        day={day}
+        tiles={tiles}
+        justFinished={justFinished}
+        guest={!day.me.eligible}
+        signedIn={Boolean(user)}
+        coins={user && !user.is_guest && user.coins != null ? Number(user.coins) : null}
+        buyFreeze={api.buyFreeze}
+        onBought={(bought) => {
+          setDay((d) => ({ ...d, streak: { ...d.streak, freezes: bought.freezes, freezesMax: bought.freezesMax } }));
+          updateUser({ coins: bought.coins });
+        }}
+      />
+    );
   }
 
   const bank = tiles.filter((t) => !placed.includes(t.id));
@@ -178,7 +199,7 @@ function DailyDay({ initial, api, onReload }) {
   );
 }
 
-function DailyResult({ day, tiles, justFinished, guest, signedIn }) {
+function DailyResult({ day, tiles, justFinished, guest, signedIn, coins, buyFreeze, onBought }) {
   const text = shareText(day);
   const fanfare = useRef(false);
 
@@ -206,10 +227,23 @@ function DailyResult({ day, tiles, justFinished, guest, signedIn }) {
           <p className="daily-streak" aria-label={`${day.streak.current}-day streak`}>
             <span aria-hidden="true">🔥</span> <b>{day.streak.current}</b>-day streak
             <small>
-              Best {day.streak.best} · {day.streak.freezes > 0 ? '🧊 1 freeze ready' : 'no freeze left'}
+              Best {day.streak.best} · {freezeText(day.streak.freezes)}
             </small>
           </p>
         )}
+        {day.coinsEarned > 0 && (
+          <p className="daily-coins" role="status">
+            <span aria-hidden="true">🪙 </span>+{fmt(day.coinsEarned)} coins for your {day.streak?.current}-day streak!
+          </p>
+        )}
+        {day.streak?.nextMilestone && (
+          <p className="daily-milestone">
+            A {day.streak.nextMilestone.days}-day streak pays <span aria-hidden="true">🪙</span>
+            {fmt(day.streak.nextMilestone.coins)}
+            <span className="sr-only"> coins</span>
+          </p>
+        )}
+        {day.streak && <BuyFreeze streak={day.streak} coins={coins} buy={buyFreeze} onBought={onBought} />}
         <pre className="daily-grid" aria-label="Your tries">
           {day.result?.grid.join('\n')}
         </pre>
@@ -248,6 +282,11 @@ function DailyResult({ day, tiles, justFinished, guest, signedIn }) {
       </Link>
     </main>
   );
+}
+
+function freezeText(n) {
+  if (n <= 0) return 'no freeze left';
+  return `🧊 ${n} ${n === 1 ? 'freeze' : 'freezes'} ready`;
 }
 
 /** "in 5 h 12 min" until the next puzzle. */

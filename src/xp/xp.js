@@ -8,7 +8,8 @@
 //     { user_id, eligible, xp_earned,
 //       breakdown: { correct_answer, speed_bonus, streak_bonus, game_finished, fever_bonus, boss_bonus } | null,
 //       new_total, level, xp_into_level, xp_for_next_level, level_up,
-//       rank_title, next_rank: { title, level, xp } | null, rank_up, fever: { fast_streak, multiplier }, message }
+//       rank_title, next_rank: { title, level, xp } | null, rank_up, fever: { fast_streak, multiplier },
+//       coins_earned (rooms), message }
 // Guests: eligible false, numbers null, message "Sign up to save your stars".
 // xp_for_next_level is the size of the current level: progress = into / forNext.
 
@@ -67,6 +68,8 @@ export function toXpEntry(e) {
     nextRank: toNextRank(e.next_rank),
     rankUp: Boolean(e.rank_up),
     fever: toFever(e.fever),
+    // Boss-round coins (ranked rooms); separate from stars.
+    coins: num(e.coins_earned) ?? 0,
     message: text(e.message),
   };
 }
