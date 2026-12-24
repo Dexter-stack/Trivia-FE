@@ -8,12 +8,13 @@ import DailyCard from '../daily/DailyCard';
 import { LevelBar } from '../xp/XpCard';
 import { fmt } from '../ui/look';
 import HostMatchForm from '../multiplayer/HostMatchForm';
+import CoinCard from '../coins/CoinCard';
 
 
 const cleanCode = (value) => value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 
 export default function HomeScreen() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
   const navigate = useNavigate();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(null); // 'create' | 'join' | null
@@ -72,6 +73,7 @@ export default function HomeScreen() {
         </section>
       )}
 
+      {canHost && <CoinCard onCoins={(coins) => updateUser({ coins })} />}
       <DailyCard />
       {user && <RejoinCard userId={user.id} />}
 

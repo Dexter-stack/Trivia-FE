@@ -2120,6 +2120,108 @@ a {
   color: var(--blue-lip);
 }
 
+/* Coins: Home card, solo lifelines, the daily freeze, the XP card line */
+.coin-count {
+  font-family: var(--display);
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.coin-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.coin-card__balance {
+  display: grid;
+}
+.coin-card__balance small {
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+.coin-card__done {
+  color: var(--green-lip);
+  font-weight: 900;
+  font-size: 0.9rem;
+}
+.lifelines {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.lifelines__coins {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--on-dark);
+}
+.lifelines__btn {
+  white-space: nowrap;
+}
+.lifelines__price {
+  opacity: 0.85;
+}
+.lifelines__msg,
+.lifelines__signup {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--on-dark-soft);
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-align: center;
+}
+.lifelines__signup a {
+  color: var(--on-dark);
+}
+.bank__gone {
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+.slot-pinned {
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 3px var(--yellow);
+}
+.slot-pinned .tile {
+  cursor: default;
+}
+.xp-card__coins {
+  justify-self: start;
+  font-weight: 900;
+  color: var(--yellow-lip);
+}
+.daily-coins {
+  font-family: var(--display);
+  color: var(--yellow);
+  font-size: 1.15rem;
+}
+.daily-milestone {
+  color: var(--on-dark-soft);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+.buy-freeze {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--on-dark);
+}
+.buy-freeze__msg {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--on-dark-soft);
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-align: center;
+}
+
 /* Leaderboard tabs */
 .board-tabs {
   display: grid;

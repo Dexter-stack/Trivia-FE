@@ -30,6 +30,7 @@ describe('XP adapters', () => {
       nextRank: null,
       rankUp: false,
       fever: null,
+      coins: 0,
       message: null,
     });
     expect(
@@ -40,8 +41,10 @@ describe('XP adapters', () => {
         next_rank: { title: 'Sharp', level: 6, xp: 2500 },
         rank_up: true,
         fever: { fast_streak: 3, multiplier: 2 },
+        coins_earned: 5,
       }),
     ).toMatchObject({
+      coins: 5,
       breakdown: { fever: 20, boss: 135 },
       rankTitle: 'Learner',
       nextRank: { title: 'Sharp', level: 6, xp: 2500 },

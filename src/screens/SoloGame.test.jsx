@@ -1,9 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import SoloGame from './SoloGame';
 import { sound } from '../sound/sound';
+import { ApiError } from '../api/client';
+import { setToken } from '../api/token';
 
 const bank = () => within(screen.getByRole('region', { name: 'Tile bank' }));
 const answer = () => within(screen.getByRole('region', { name: 'Your answer' }));
@@ -355,5 +357,62 @@ describe('SoloGame', () => {
     expect(play).toHaveBeenCalledWith('correct');
     play.mockRestore();
     music.mockRestore();
+  });
+});
+
+describe('lifelines', () => {
+  const WALLET = { coins: 100, dailyLogin: { amount: 10, claimedToday: true }, prices: { firstTile: 30, eliminate: 15, streakFreeze: 100 } };
+  const withCoins = (lifeline) => ({ ...fakeApi(), wallet: vi.fn().mockResolvedValue(WALLET), lifeline });
+  const balance = () => screen.getByRole('region', { name: 'Lifelines' });
+
+  afterEach(() => setToken(null));
+
+  it('puts the first tile in place, locked, and shows the new balance', async () => {
+    setToken('tok');
+    const lifeline = vi.fn().mockResolvedValue({ tileId: 'w', eliminated: [], coins: 70 });
+    const user = userEvent.setup();
+    await renderGame(withCoins(lifeline));
+
+    await user.click(await screen.findByRole('button', { name: /First tile for 30 coins/ }));
+
+    expect(lifeline).toHaveBeenCalledWith('G1', 1, 'first_tile', 30);
+    expect(answer().getByRole('button', { name: 'Locked in: W' })).toBeDisabled();
+    expect(within(balance()).getByText(/70/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'First tile used' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: /Clear/ }));
+    expect(answer().getByRole('button', { name: 'Locked in: W' })).toBeInTheDocument();
+  });
+
+  it('greys out a removed decoy, then has none left', async () => {
+    setToken('tok');
+    const lifeline = vi.fn().mockResolvedValue({ tileId: 's', eliminated: ['s'], coins: 85 });
+    const user = userEvent.setup();
+    await renderGame(withCoins(lifeline));
+
+    await user.click(await screen.findByRole('button', { name: /Remove a decoy for 15 coins/ }));
+
+    expect(bank().getByRole('button', { name: 'S' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'No decoys left' })).toBeDisabled();
+  });
+
+  it('shows a changed price without charging, ready to buy at the new one', async () => {
+    setToken('tok');
+    const lifeline = vi.fn().mockRejectedValue(new ApiError('changed', 409, undefined, 'price_changed', { price: 20 }));
+    const user = userEvent.setup();
+    await renderGame(withCoins(lifeline));
+
+    await user.click(await screen.findByRole('button', { name: /Remove a decoy for 15 coins/ }));
+
+    expect(screen.getByRole('status')).toHaveTextContent('The price is now 20 coins. Tap again to buy.');
+    expect(screen.getByRole('button', { name: /Remove a decoy for 20 coins/ })).toBeEnabled();
+  });
+
+  it('asks signed-out players to sign up for coins', async () => {
+    const api = withCoins(vi.fn());
+    await renderGame(api);
+
+    expect(await screen.findByRole('link', { name: 'Sign up' })).toHaveAttribute('href', '/signup');
+    expect(api.wallet).not.toHaveBeenCalled();
   });
 });

@@ -22,6 +22,10 @@ export function createInitialState(rounds, bank) {
     // After a solve or give-up (single-player): the answer to show, and the XP entry.
     reveal: null,
     xp: null,
+    // Single-player lifelines (bought on the server): the first answer tile,
+    // locked into slot 1, and decoy tiles greyed out of the bank.
+    pinned: null,
+    eliminated: [],
   };
 }
 
@@ -33,11 +37,11 @@ const currentId = (state) => state.rounds[state.roundIndex]?.id;
 export function gameReducer(state, action) {
   switch (action.type) {
     case 'PLACE':
-      if (LOCKED.has(state.status) || state.answer.includes(action.id)) return state;
+      if (LOCKED.has(state.status) || state.answer.includes(action.id) || state.eliminated.includes(action.id)) return state;
       return { ...state, answer: [...state.answer, action.id], status: 'playing', error: null };
 
     case 'REMOVE':
-      if (LOCKED.has(state.status)) return state;
+      if (LOCKED.has(state.status) || action.id === state.pinned) return state;
       return {
         ...state,
         answer: state.answer.filter((id) => id !== action.id),
@@ -47,7 +51,25 @@ export function gameReducer(state, action) {
 
     case 'CLEAR':
       if (LOCKED.has(state.status)) return state;
-      return { ...state, answer: [], status: 'playing', error: null };
+      return { ...state, answer: state.pinned ? [state.pinned] : [], status: 'playing', error: null };
+
+    case 'LIFELINE_FIRST_TILE': {
+      if (LOCKED.has(state.status) || action.roundId !== currentId(state)) return state;
+      const slots = state.rounds[state.roundIndex]?.slots || Infinity;
+      const answer = [action.tileId, ...state.answer.filter((id) => id !== action.tileId)].slice(0, slots);
+      return { ...state, pinned: action.tileId, answer, status: 'playing', error: null };
+    }
+
+    case 'LIFELINE_ELIMINATE': {
+      if (LOCKED.has(state.status) || action.roundId !== currentId(state)) return state;
+      const eliminated = [...new Set([...state.eliminated, ...action.eliminated])];
+      return {
+        ...state,
+        eliminated,
+        answer: state.answer.filter((id) => !eliminated.includes(id)),
+        status: state.status === 'wrong' ? 'playing' : state.status,
+      };
+    }
 
     case 'CHECK_START':
       if (LOCKED.has(state.status) || state.answer.length === 0) return state;
@@ -114,6 +136,8 @@ export function gameReducer(state, action) {
         hint: null,
         reveal: null,
         xp: null,
+        pinned: null,
+        eliminated: [],
       };
     }
 

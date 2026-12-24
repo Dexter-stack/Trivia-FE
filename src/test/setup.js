@@ -25,3 +25,10 @@ vi.mock('../api/daily', async (importOriginal) => ({
   ...(await importOriginal()),
   fetchDaily: vi.fn(() => Promise.reject(new Error('No network in tests'))),
 }));
+
+// Home's coin card loads GET /api/coins: off the network too (the card stays
+// hidden). The coin tests pass their own loaders.
+vi.mock('../api/coins', async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchCoins: vi.fn(() => Promise.reject(new Error('No network in tests'))),
+}));

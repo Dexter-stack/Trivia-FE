@@ -7,13 +7,15 @@ export class ApiError extends Error {
    * @param {number} status   HTTP status, or 0 for network/timeout/config problems
    * @param {object} [errors] Laravel validation errors (422), keyed by field
    * @param {string} [code]   machine-readable reason, e.g. "account_required"
+   * @param {object} [data]   the whole error body (e.g. a changed `price`)
    */
-  constructor(message, status, errors = undefined, code = undefined) {
+  constructor(message, status, errors = undefined, code = undefined, data = undefined) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.errors = errors;
     this.code = code;
+    this.data = data;
   }
 }
 
@@ -98,7 +100,7 @@ export async function apiRequest(
     const message =
       data?.message || FALLBACK_MESSAGES[response.status] || `Server error (${response.status}).`;
     if (response.status === 401 && token) unauthorizedHandler?.();
-    throw new ApiError(message, response.status, data?.errors, data?.code);
+    throw new ApiError(message, response.status, data?.errors, data?.code, data ?? undefined);
   }
 
   return data;

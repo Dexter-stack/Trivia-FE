@@ -24,6 +24,9 @@ import { withColors } from '../ui/look';
 import ChallengeButton from '../challenge/ChallengeButton';
 import { createChallenge } from '../api/challenges';
 import { getToken } from '../api/token';
+import { buyLifeline, fetchCoins } from '../api/coins';
+import Lifelines from '../coins/Lifelines';
+import { useWallet } from '../coins/useWallet';
 
 /** The server calls single-player makes. Tests pass fakes. */
 export const soloApi = {
@@ -33,6 +36,9 @@ export const soloApi = {
   hint: (gameId, number) => getSoloHint(gameId, number),
   giveUp: (gameId, number) => giveUpSolo(gameId, number),
   challenge: (source) => createChallenge(source),
+  // Coins (accounts only): the balance and prices, and buying a lifeline.
+  wallet: () => fetchCoins(),
+  lifeline: (gameId, number, lifeline, price) => buyLifeline(gameId, number, lifeline, price),
 };
 
 /**
@@ -118,6 +124,11 @@ function SoloPlay({ game, api, onRestart, onPickCategory }) {
   const { state, round } = play;
   const [guideOpen, setGuideOpen] = useState(false);
   const closeGuide = useCallback(() => setGuideOpen(false), []);
+  const wallet = useWallet(api.wallet);
+  const buy = useCallback(
+    (lifeline, price) => api.lifeline(game.id, Number(round.id), lifeline, price),
+    [api, game.id, round.id],
+  );
 
   const tiles = useMemo(() => withColors(round.tiles), [round.tiles]);
   const tileById = (id) => tiles.find((t) => t.id === id);
@@ -166,6 +177,7 @@ function SoloPlay({ game, api, onRestart, onPickCategory }) {
         onRemove={play.remove}
         disabled={locked}
         wrong={state.status === 'wrong'}
+        pinnedId={state.pinned}
       />
       <ResultBanner
         status={state.status}
@@ -189,7 +201,13 @@ function SoloPlay({ game, api, onRestart, onPickCategory }) {
       {!roundOver && (
         <>
           <RulesStrip round={round} />
-          <TileBank tiles={bankTiles} placedIds={state.answer} onPlace={play.place} disabled={locked} />
+          <TileBank
+            tiles={bankTiles}
+            placedIds={state.answer}
+            onPlace={play.place}
+            disabled={locked}
+            eliminatedIds={state.eliminated}
+          />
           {state.showHint && <HintPanel hint={state.hint} onClose={play.toggleHint} />}
           <Controls
             onCheck={play.submit}
@@ -201,6 +219,17 @@ function SoloPlay({ game, api, onRestart, onPickCategory }) {
             checking={state.status === 'checking'}
             hintOpen={state.showHint}
             disabled={locked}
+          />
+          <Lifelines
+            key={round.id}
+            wallet={wallet}
+            round={round}
+            pinned={state.pinned}
+            eliminated={state.eliminated}
+            disabled={locked}
+            buy={buy}
+            onFirstTile={play.pinFirstTile}
+            onEliminated={play.eliminate}
           />
         </>
       )}

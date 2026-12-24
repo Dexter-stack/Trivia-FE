@@ -123,6 +123,11 @@ function EarnedXp({ entry, scope }) {
       ) : (
         entry.earned === 0 && <p className="xp-card__none">No stars this time. Solve the next one!</p>
       )}
+      {entry.coins > 0 && (
+        <p className="xp-card__coins">
+          <span aria-hidden="true">🪙 </span>+{fmt(entry.coins)} coins{scope === 'game' ? ' from boss rounds' : ' for the boss round'}
+        </p>
+      )}
       {entry.levelUp && (
         <p className="xp-card__levelup" role="status">
           Level up! You&apos;re level {entry.level}
