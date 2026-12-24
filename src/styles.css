@@ -2652,3 +2652,71 @@ a {
   font-weight: 700;
   text-align: center;
 }
+
+/* Challenge links (/c/{code}) and "Challenge a friend". */
+.challenge-make {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.challenge-make__text {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 700;
+}
+.challenge-intro,
+.challenge-verdict,
+.challenge-final {
+  text-align: center;
+  color: var(--on-dark);
+}
+.challenge-intro__note {
+  margin: 6px auto 14px;
+  max-width: 34ch;
+  color: var(--on-dark-soft);
+  font-size: 0.95rem;
+}
+.challenge-play {
+  display: grid;
+  gap: 10px;
+}
+.challenge-play__as,
+.challenge-play__alt {
+  margin: 0;
+  color: var(--ink-soft);
+  font-weight: 700;
+  text-align: center;
+}
+.challenge-table {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.challenge-table li {
+  display: grid;
+  grid-template-columns: 2ch 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--lav-2);
+  color: var(--ink);
+  font-weight: 700;
+}
+.challenge-table li.is-you {
+  background: var(--yellow);
+}
+.challenge-table__rank {
+  font-family: var(--display);
+}
+.challenge-table__name small {
+  margin-left: 6px;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+.challenge-table__score {
+  font-variant-numeric: tabular-nums;
+}
