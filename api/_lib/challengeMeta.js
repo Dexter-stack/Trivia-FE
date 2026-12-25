@@ -3,6 +3,8 @@
 // by an edge function that puts this challenge's tags into index.html.
 // Used by api/challenge.js and api/og.js; tested in challengeMeta.test.js.
 
+import { formatDuration, scoreLine } from '../../src/challenge/score.js';
+
 export const CODE = /^[A-Za-z0-9]{4,12}$/;
 
 /** The API's challenge (public summary), or null if it can't be had quickly. */
@@ -28,12 +30,14 @@ export async function loadChallenge(code, { apiUrl, fetchImpl = fetch, timeoutMs
 /** Title, description and links for a challenge's preview. */
 export function challengeMeta(challenge, origin) {
   const { sender, rounds_total: total, round_seconds: seconds } = challenge;
+  // Timed challenges (newer ones) carry the sender's total answer time.
+  const time = challenge.timed ? formatDuration(sender.time_ms) : null;
   return {
-    title: `${sender.name} got ${sender.solved}/${total} on Rebus. Can you beat that?`,
+    title: `${sender.name} got ${scoreLine(sender.solved, total, time ? sender.time_ms : null)} on Rebus. Can you beat that?`,
     description: `${total} picture puzzles, ${seconds} seconds each. Play free in your browser, no sign-up needed.`,
     url: `${origin}/c/${challenge.code}`,
     image: `${origin}/api/og?code=${encodeURIComponent(challenge.code)}`,
-    imageAlt: `${sender.name}'s Rebus challenge: ${sender.solved} of ${total} solved.`,
+    imageAlt: `${sender.name}'s Rebus challenge: ${sender.solved} of ${total} solved${time ? ` in ${time}` : ''}.`,
   };
 }
 

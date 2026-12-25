@@ -116,10 +116,10 @@ describe('challenge screen', () => {
     renderChallenge(api);
 
     expect(await screen.findByRole('heading', { name: 'Ada got 2/2. Beat that!' })).toBeInTheDocument();
-    expect(screen.getByText(/2 puzzles · 30 seconds each · Mix/)).toBeInTheDocument();
+    expect(screen.getByText('2 puzzles, 30 seconds each')).toBeInTheDocument();
     expect(screen.getByText(/doesn't count for the boards/)).toBeInTheDocument();
 
-    const play = screen.getByRole('button', { name: 'Play' });
+    const play = screen.getByRole('button', { name: 'Start' });
     expect(play).toBeDisabled();
     await user.type(screen.getByLabelText('Your name'), 'Dayo');
     await user.click(play);
@@ -171,7 +171,7 @@ describe('challenge screen', () => {
     renderChallenge(api);
 
     await user.type(await screen.findByLabelText('Your name'), 'Dayo');
-    await user.click(screen.getByRole('button', { name: 'Play' }));
+    await user.click(screen.getByRole('button', { name: 'Start' }));
 
     expect(await screen.findByRole('heading', { name: "Time's up!" }, { timeout: 3000 })).toBeInTheDocument();
     expect(api.end).toHaveBeenCalledWith('K7P2QX', 1);
@@ -181,7 +181,7 @@ describe('challenge screen', () => {
   it('says when a challenge has ended or can\'t be found', async () => {
     renderChallenge(fakeApi({ load: vi.fn().mockResolvedValue(toChallenge(serverChallenge({ expired: true }))) }));
     expect(await screen.findByText('This challenge has ended.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Play' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument();
   });
 
   it('shows a missing challenge as an error', async () => {
@@ -196,8 +196,114 @@ describe('challenge screen', () => {
     });
     renderChallenge(api);
     await user.type(await screen.findByLabelText('Your name'), 'Ada');
-    await user.click(screen.getByRole('button', { name: 'Play' }));
+    await user.click(screen.getByRole('button', { name: 'Start' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('already uses that name');
+  });
+});
+
+describe('timed challenges', () => {
+  const timed = (extra = {}) =>
+    serverChallenge({ timed: true, rounds_total: 15, sender: { name: 'Ada', solved: 12, points: 900, time_ms: 160_000 }, ...extra });
+
+  it('shows the limits and waits for Start before any clock runs', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi({
+      load: vi.fn().mockResolvedValue(toChallenge(timed({ boss_seconds: 20 }))),
+      join: vi.fn().mockResolvedValue({
+        token: 'guest-token',
+        user: { id: 9, name: 'Dayo', is_guest: true },
+        challenge: toChallenge(timed({ me: { is_sender: false, play: { name: 'Dayo', score: 0, solved: 0, finished: false, next_round: 1, current: null } } })),
+      }),
+    });
+    renderChallenge(api);
+
+    expect(await screen.findByRole('heading', { name: 'Ada got 12/15 in 2m 40s. Beat that!' })).toBeInTheDocument();
+    expect(screen.getByText('15 puzzles, 30 seconds each (boss rounds 20 seconds)')).toBeInTheDocument();
+    expect(screen.getByText(/a tie goes to the faster total time/)).toBeInTheDocument();
+    expect(api.start).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText('Your name'), 'Dayo');
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    expect(api.start).toHaveBeenCalledWith('K7P2QX', 1);
+    expect(await screen.findByText('Round 1 of 15')).toBeInTheDocument();
+  });
+
+  it('goes straight back into an open puzzle on reload, on the same clock', async () => {
+    setToken('guest-token');
+    const open = { ...serverRound(3), ends_at: new Date(Date.now() + 12_000).toISOString() };
+    const api = fakeApi({
+      load: vi.fn().mockResolvedValue(
+        toChallenge(timed({ me: { is_sender: false, play: { name: 'Dayo', score: 60, solved: 1, finished: false, next_round: null, current: open } } })),
+      ),
+    });
+    renderChallenge(api);
+
+    expect(await screen.findByText('Round 3 of 15')).toBeInTheDocument();
+    expect(api.start).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Keep going' })).not.toBeInTheDocument();
+    expect(screen.getByRole('timer')).toHaveTextContent(/1[12]/);
+  });
+
+  it('ranks by solved then time, with times in the table and the pass-on text', async () => {
+    setToken('guest-token');
+    const finished = { name: 'Dayo', score: 800, solved: 12, time_ms: 150_000, finished: true, next_round: null, current: null };
+    const api = fakeApi({
+      load: vi.fn().mockResolvedValue(toChallenge(timed({ me: { is_sender: false, play: finished } }))),
+      results: vi.fn().mockResolvedValue(
+        toResults({
+          data: {
+            rounds_total: 15,
+            timed: true,
+            rows: [
+              { rank: 1, name: 'Dayo', solved: 12, points: 800, time_ms: 150_000, is_guest: true, is_sender: false, is_you: true },
+              { rank: 2, name: 'Ada', solved: 12, points: 900, time_ms: 160_000, is_guest: false, is_sender: true, is_you: false },
+            ],
+          },
+        }),
+      ),
+    });
+    renderChallenge(api);
+
+    // Fewer points than Ada, but faster: Dayo wins.
+    expect(await screen.findByRole('heading', { name: 'You beat Ada!' })).toBeInTheDocument();
+    expect(screen.getByText('You 12/15 in 2m 30s · Ada 12/15 in 2m 40s')).toBeInTheDocument();
+    const table = within(await screen.findByRole('region', { name: 'Everyone who played' }));
+    expect(table.getByText('12/15 · 2m 30s')).toBeInTheDocument();
+    expect(table.getByText('12/15 · 2m 40s')).toBeInTheDocument();
+    expect(screen.getByText(/I got 12\/15 in 2m 30s on Ada's challenge/)).toBeInTheDocument();
+  });
+
+  it('calls equal solved and time a tie', async () => {
+    setToken('guest-token');
+    const finished = { name: 'Dayo', score: 700, solved: 12, time_ms: 160_000, finished: true, current: null };
+    renderChallenge(fakeApi({ load: vi.fn().mockResolvedValue(toChallenge(timed({ me: { is_sender: false, play: finished } }))),
+      results: vi.fn().mockResolvedValue(toResults({ data: { rounds_total: 15, timed: true, rows: [
+        { rank: 1, name: 'Ada', solved: 12, points: 900, time_ms: 160_000, is_sender: true },
+        { rank: 1, name: 'Dayo', solved: 12, points: 700, time_ms: 160_000, is_you: true },
+      ] } })) }));
+    expect(await screen.findByRole('heading', { name: 'You tied with Ada!' })).toBeInTheDocument();
+  });
+
+  it('puts the time in the share text, and leaves older challenges as they were', () => {
+    expect(challengeText(toChallenge(timed()))).toBe('Rebus challenge 🧩 I got 12/15 in 2m 40s. Beat me!\nhttps://play.example.com/c/K7P2QX');
+    expect(passOnText(toChallenge(timed()), 9, 65_000)).toBe(
+      "Rebus challenge 🧩 I got 9/15 in 1m 5s on Ada's challenge. Your turn!\nhttps://play.example.com/c/K7P2QX",
+    );
+    // An old link: no time even if one turns up.
+    expect(passOnText(toChallenge(serverChallenge()), 1, 65_000)).toBe(
+      "Rebus challenge 🧩 I got 1/2 on Ada's challenge. Your turn!\nhttps://play.example.com/c/K7P2QX",
+    );
+    expect(toChallenge(serverChallenge({ sender: { name: 'Ada', solved: 2, points: 150, time_ms: 9 } })).sender.timeMs).toBeNull();
+  });
+
+  it('explains a solo sender\'s lower score: only solves inside the limit count', async () => {
+    const user = userEvent.setup();
+    const create = vi.fn().mockResolvedValue(toChallenge(timed({ source: 'solo', rounds_total: 10, sender: { name: 'Ada', solved: 7, points: 420, time_ms: 200_000 } })));
+    render(<ChallengeButton source={{ soloGameId: 'g1' }} create={create} gameSolved={9} />);
+    await user.click(screen.getByRole('button', { name: 'Challenge a friend' }));
+
+    expect(await screen.findByRole('note')).toHaveTextContent('7 of your 9 solves were inside 30 seconds, so your challenge score is 7/10.');
+    expect(screen.getByText(/I got 7\/10 in 3m 20s/)).toBeInTheDocument();
   });
 });
 

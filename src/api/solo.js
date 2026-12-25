@@ -5,6 +5,7 @@
 //
 //   POST /api/solo                                {difficulty?}  -> 201 { data: game }
 //   POST /api/solo/{id}/rounds/{n}/check          {tile_ids}     -> { data: { correct, points, score, wrong_checks, xp?, answer? } }
+//   POST /api/solo/{id}/rounds/{n}/shown                         -> { data: { shown_at } }  (times a challenge made from the game)
 //   POST /api/solo/{id}/rounds/{n}/hint                          -> { data: { hint: { text, rules } } }
 //   POST /api/solo/{id}/rounds/{n}/give-up                       -> { data: { score, answer } }
 import { apiRequest } from './client';
@@ -62,4 +63,12 @@ export async function giveUpSolo(gameId, number, options = {}) {
   const data = body?.data;
   if (!data?.answer) throw new Error('Unexpected response from the server.');
   return { score: Number(data.score) || 0, reveal: toAnswer(data.answer, Number(number)) };
+}
+
+/**
+ * The puzzle is on screen. Solo shows no timer; the server uses this to time
+ * the player if they send the game as a challenge. Only the first call counts.
+ */
+export async function markSoloShown(gameId, number, options = {}) {
+  await apiRequest(soloRoundPath(gameId, number, 'shown'), { ...options, method: 'POST' });
 }

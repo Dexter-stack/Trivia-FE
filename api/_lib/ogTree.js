@@ -1,11 +1,14 @@
 // The challenge share image as the plain element tree @vercel/og draws
 // (no JSX, so the edge function needs no build step).
 
+import { formatDuration } from '../../src/challenge/score.js';
+
 const h = (type, style, ...children) => ({ type, props: { style, children: children.length === 1 ? children[0] : children } });
 
 /** The picture, as the plain element tree ImageResponse draws (tested without rendering). */
 export function ogTree(challenge) {
   const { sender, rounds_total: total } = challenge;
+  const time = challenge.timed ? formatDuration(sender.time_ms) : null;
   return h(
     'div',
     {
@@ -21,6 +24,7 @@ export function ogTree(challenge) {
       },
       h('div', { display: 'flex', fontSize: 40 }, `${sender.name} got`),
       h('div', { display: 'flex', fontFamily: 'Lilita One', fontSize: 128, lineHeight: 1.05, color: '#3524a8' }, `${sender.solved}/${total}`),
+      ...(time ? [h('div', { display: 'flex', fontSize: 40, marginTop: -4, marginBottom: 6 }, `in ${time}`)] : []),
       h('div', { display: 'flex', fontFamily: 'Lilita One', fontSize: 58, color: '#f2606f' }, 'Can you beat that?'),
     ),
     h('div', { display: 'flex', marginTop: 30, fontSize: 30, color: '#c9c2ff' }, 'Free to play · no sign-up needed'),

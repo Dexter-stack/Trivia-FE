@@ -28,6 +28,7 @@ import {
   startChallengeRound,
 } from '../api/challenges';
 import { passOnText, challengeText } from '../challenge/share';
+import { compareScores, formatDuration, scoreLine } from '../challenge/score';
 import { useAnswerSounds, useMusic, useSoundCue } from '../sound/useSound';
 import { fmt, withColors } from '../ui/look';
 
@@ -61,28 +62,6 @@ export default function ChallengeScreen({ api = challengeApi }) {
   const busy = useRef(false);
   const signedIn = auth.status === 'authed';
   const from = `/c/${code}`;
-
-  const load = useCallback(async () => {
-    try {
-      const challenge = await api.load(code);
-      const play = challenge.me?.play;
-      setScore(play?.score ?? 0);
-      setGameXp(play?.gameXp ?? null);
-      if (challenge.me?.isSender || play?.finished) setView({ phase: 'results', challenge, error: null });
-      else setView({ phase: 'intro', challenge, error: null });
-    } catch (err) {
-      setView({ phase: 'error', challenge: null, error: err?.message ?? 'Could not load the challenge.' });
-    }
-  }, [api, code]);
-
-  // Once, after a saved token has been checked (so `me` comes back). Joining
-  // as a guest signs in mid-way: that must not reload the screen.
-  const loaded = useRef(false);
-  useEffect(() => {
-    if (auth.status === 'checking' || loaded.current) return;
-    loaded.current = true;
-    load();
-  }, [auth.status, load]);
 
   const startRound = useCallback(
     async (challenge, number) => {
@@ -121,6 +100,30 @@ export default function ChallengeScreen({ api = challengeApi }) {
     },
     [startRound],
   );
+
+  const load = useCallback(async () => {
+    try {
+      const challenge = await api.load(code);
+      const play = challenge.me?.play;
+      setScore(play?.score ?? 0);
+      setGameXp(play?.gameXp ?? null);
+      if (challenge.me?.isSender || play?.finished) setView({ phase: 'results', challenge, error: null });
+      // A reload or reopened link mid-puzzle: straight back in, on the same clock.
+      else if (play?.current) resume(challenge);
+      else setView({ phase: 'intro', challenge, error: null });
+    } catch (err) {
+      setView({ phase: 'error', challenge: null, error: err?.message ?? 'Could not load the challenge.' });
+    }
+  }, [api, code, resume]);
+
+  // Once, after a saved token has been checked (so `me` comes back). Joining
+  // as a guest signs in mid-way: that must not reload the screen.
+  const loaded = useRef(false);
+  useEffect(() => {
+    if (auth.status === 'checking' || loaded.current) return;
+    loaded.current = true;
+    load();
+  }, [auth.status, load]);
 
   const begin = async (name) => {
     if (busy.current) return;
@@ -238,13 +241,19 @@ function Intro({ challenge, signedIn, user, error, busy, onPlay }) {
       <section className="challenge-intro" aria-label="Challenge">
         <p className="label">Challenge</p>
         <h2 className="title">
-          {sender.name} got {sender.solved}/{challenge.roundsTotal}. Beat that!
+          {sender.name} got {scoreLine(sender.solved, challenge.roundsTotal, sender.timeMs)}. Beat that!
         </h2>
-        <p className="subtitle">
-          {plural(challenge.roundsTotal, 'puzzle')} · {challenge.roundSeconds} seconds each · {challenge.category ?? 'Mix'}
+        <p className="subtitle challenge-intro__limits">
+          {plural(challenge.roundsTotal, 'puzzle')}, {challenge.roundSeconds} seconds each
+          {challenge.bossSeconds ? ` (boss rounds ${challenge.bossSeconds} seconds)` : ''}
         </p>
+        <p className="challenge-intro__category">{challenge.category ?? 'Mix'}</p>
         <p className="challenge-intro__note">
-          The same puzzles {sender.name} played, in the same order. One go each. A friendly game: it doesn&apos;t count for the boards.
+          The same puzzles {sender.name} played, in the same order. One go each.
+          {challenge.timed
+            ? ' Each clock starts when the puzzle appears; most solved wins, and a tie goes to the faster total time. Reading the answers between puzzles doesn’t count.'
+            : ''}{' '}
+          A friendly game: it doesn&apos;t count for the boards.
           {challenge.playsCount > 0 && ` ${plural(challenge.playsCount, 'friend')} played so far.`}
         </p>
       </section>
@@ -279,7 +288,7 @@ function Intro({ challenge, signedIn, user, error, busy, onPlay }) {
             className="btn btn--green btn--big btn--block"
             disabled={busy || (!signedIn && name.trim().length < 2)}
           >
-            {busy ? 'Getting ready…' : play ? 'Keep going' : 'Play'}
+            {busy ? 'Getting ready…' : play ? 'Keep going' : 'Start'}
           </button>
           {!signedIn && (
             <p className="challenge-play__alt">
@@ -428,10 +437,10 @@ function ChallengeResults({ challenge, code, api, gameXp, guest, from }) {
   let headline = `${sender.name}'s challenge`;
   if (isSender) headline = 'Your challenge';
   else if (mine) {
-    const beat = mine.solved > sender.solved || (mine.solved === sender.solved && mine.points > sender.points);
-    const tie = mine.solved === sender.solved && mine.points === sender.points;
-    headline = beat ? `You beat ${sender.name}!` : tie ? `You tied with ${sender.name}!` : `${sender.name} wins this one`;
+    const versus = compareScores(challenge.timed, mine, sender);
+    headline = versus > 0 ? `You beat ${sender.name}!` : versus === 0 ? `You tied with ${sender.name}!` : `${sender.name} wins this one`;
   }
+  const line = (r) => scoreLine(r.solved, total, challenge.timed ? r.timeMs : null);
 
   return (
     <main className="app">
@@ -441,7 +450,7 @@ function ChallengeResults({ challenge, code, api, gameXp, guest, from }) {
         <h2 className="title">{headline}</h2>
         {mine && !isSender && (
           <p className="subtitle">
-            You {mine.solved}/{total} · {sender.name} {sender.solved}/{total}
+            You {line(mine)} · {sender.name} {line(sender)}
           </p>
         )}
         <p className="friendly-badge friendly-badge--center">Friendly game: doesn&apos;t count for boards</p>
@@ -462,7 +471,16 @@ function ChallengeResults({ challenge, code, api, gameXp, guest, from }) {
                   {r.isGuest && <small> guest</small>}
                 </span>
                 <span className="challenge-table__score">
-                  {r.solved}/{total} · {fmt(r.points)}
+                  {challenge.timed ? (
+                    <>
+                      {r.solved}/{total}
+                      {r.timeMs != null && <> · {formatDuration(r.timeMs)}</>}
+                    </>
+                  ) : (
+                    <>
+                      {r.solved}/{total} · {fmt(r.points)}
+                    </>
+                  )}
                 </span>
               </li>
             ))}
@@ -479,7 +497,11 @@ function ChallengeResults({ challenge, code, api, gameXp, guest, from }) {
       )}
 
       <SharePanel
-        text={isSender ? challengeText(challenge) : passOnText(challenge, mine?.solved ?? me?.play?.solved ?? 0)}
+        text={
+          isSender
+            ? challengeText(challenge)
+            : passOnText(challenge, mine?.solved ?? me?.play?.solved ?? 0, mine?.timeMs ?? me?.play?.timeMs ?? null)
+        }
         label="Pass it on"
         shareLabel={isSender ? 'Send to friends' : 'Challenge your friends'}
       />
