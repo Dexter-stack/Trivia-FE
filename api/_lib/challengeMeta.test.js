@@ -88,6 +88,19 @@ describe('challenge share preview', () => {
     expect(text).toContain('Can you beat that?');
   });
 
+  it('adds the sender\'s time on timed challenges only', () => {
+    const timed = { ...challenge, timed: true, sender: { name: 'Ada', solved: 8, time_ms: 160_000 } };
+    expect(challengeMeta(timed, 'https://play.example.com')).toMatchObject({
+      title: 'Ada got 8/10 in 2m 40s on Rebus. Can you beat that?',
+      imageAlt: "Ada's Rebus challenge: 8 of 10 solved in 2m 40s.",
+    });
+    expect(JSON.stringify(ogTree(timed))).toContain('in 2m 40s');
+
+    const old = { ...timed, timed: false };
+    expect(challengeMeta(old, 'https://play.example.com').title).toBe('Ada got 8/10 on Rebus. Can you beat that?');
+    expect(JSON.stringify(ogTree(old))).not.toContain(' in ');
+  });
+
   it('draws the share image as a PNG on the Node.js runtime, or redirects to the default', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(json({ data: { ...challenge, sender: { name: 'Ada', solved: 8 } } }));
     const res = await renderImage(new Request('https://play.example.com/api/og?code=K7P2QX'), { apiUrl: 'https://api.example.com', fetchImpl });

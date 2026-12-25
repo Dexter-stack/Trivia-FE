@@ -2766,6 +2766,12 @@ a {
   color: var(--ink);
   font-weight: 700;
 }
+.challenge-make__note {
+  margin: 12px 0 0;
+  color: var(--on-dark);
+  font-size: 0.9rem;
+  text-align: center;
+}
 .challenge-intro,
 .challenge-verdict,
 .challenge-final {

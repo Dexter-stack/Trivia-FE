@@ -7,16 +7,30 @@ import { challengeText } from './share';
  * "Challenge a friend" after a game: makes (or fetches) the challenge link
  * for this game on the server, then offers Share and Copy. source is
  * { roomCode } or { soloGameId }. askName: a signed-out solo player, who
- * needs a name for the challenge.
+ * needs a name for the challenge. gameSolved: a solo game's solves, to
+ * explain a lower challenge score (only solves inside the time limit count).
  */
-export default function ChallengeButton({ source, askName = false, create = createChallenge }) {
+export default function ChallengeButton({ source, askName = false, create = createChallenge, gameSolved = null }) {
   const [challenge, setChallenge] = useState(null);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
   if (challenge) {
-    return <SharePanel text={challengeText(challenge)} label="Your challenge link" shareLabel="Send to friends" />;
+    const { solved } = challenge.sender;
+    // A solo game has no timer: the challenge counts only the solves made in time.
+    const slower = challenge.timed && challenge.source === 'solo' && gameSolved != null && gameSolved > solved;
+    return (
+      <>
+        {slower && (
+          <p className="challenge-make__note" role="note">
+            {solved} of your {gameSolved} solves were inside {challenge.roundSeconds} seconds, so your challenge score is {solved}/
+            {challenge.roundsTotal}.
+          </p>
+        )}
+        <SharePanel text={challengeText(challenge)} label="Your challenge link" shareLabel="Send to friends" />
+      </>
+    );
   }
 
   const make = async (event) => {

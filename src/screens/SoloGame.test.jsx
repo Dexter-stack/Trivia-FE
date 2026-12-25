@@ -86,6 +86,7 @@ function fakeApi({ xp = XP, start } = {}) {
     checkFn,
     hint: vi.fn().mockResolvedValue({ text: '👂 is an EAR. W is just a letter.', rules: [] }),
     giveUp: vi.fn().mockResolvedValue({ score, reveal: REVEAL }),
+    shown: vi.fn().mockResolvedValue(undefined),
   };
 }
 
@@ -245,6 +246,23 @@ describe('SoloGame', () => {
 
     await user.click(screen.getByRole('button', { name: 'Next round' }));
     expect(screen.getByText('Round 2 of 2')).toBeInTheDocument();
+  });
+
+  it('tells the server when each puzzle appears (for timing a challenge), and carries on if that fails', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi();
+    api.shown.mockRejectedValue(new Error('offline'));
+    await renderGame(api);
+    await screen.findByText('Round 1 of 2');
+    await waitFor(() => expect(api.shown).toHaveBeenCalledWith('G1', 1));
+
+    await user.click(screen.getByRole('button', { name: 'Give up' }));
+    await waitFor(() => expect(document.querySelector('.near-miss')).toBeNull(), { timeout: 2500 });
+    expect(api.shown).toHaveBeenCalledTimes(1); // the answer on screen is not a new puzzle
+
+    await user.click(screen.getByRole('button', { name: 'Next round' }));
+    await waitFor(() => expect(api.shown).toHaveBeenCalledWith('G1', 2));
+    expect(api.shown).toHaveBeenCalledTimes(2);
   });
 
   it('shows check errors and lets the player try again', async () => {

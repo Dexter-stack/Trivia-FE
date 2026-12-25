@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import Hud from '../components/Hud';
 import RoundMeta from '../components/RoundMeta';
@@ -15,12 +15,13 @@ import NearMiss, { solutionTiles } from '../game/NearMiss';
 import XpCard from '../xp/XpCard';
 import { useGame } from '../game/useGame';
 import { createSoloCheck } from '../game/serverCheck';
-import { getSoloHint, giveUpSolo, startSolo } from '../api/solo';
+import { getSoloHint, giveUpSolo, markSoloShown, startSolo } from '../api/solo';
 import { fetchCategories } from '../api/categories';
 import CategoryPicker from '../categories/CategoryPicker';
 import { useCategories } from '../categories/useCategories';
 import { useAnswerSounds, useMusic, useSoundCue } from '../sound/useSound';
 import { withColors } from '../ui/look';
+import { POINTS_PER_ROUND } from '../game/scoring';
 import ChallengeButton from '../challenge/ChallengeButton';
 import { createChallenge } from '../api/challenges';
 import { getToken } from '../api/token';
@@ -35,6 +36,8 @@ export const soloApi = {
   check: (gameId) => createSoloCheck(gameId),
   hint: (gameId, number) => getSoloHint(gameId, number),
   giveUp: (gameId, number) => giveUpSolo(gameId, number),
+  // When each puzzle appears, so a challenge from this game can time it.
+  shown: (gameId, number) => markSoloShown(gameId, number),
   challenge: (source) => createChallenge(source),
   // Coins (accounts only): the balance and prices, and buying a lifeline.
   wallet: () => fetchCoins(),
@@ -137,6 +140,17 @@ function SoloPlay({ game, api, onRestart, onPickCategory }) {
     [api, game.id, round.id],
   );
 
+  // Tell the server each puzzle is on screen (for timing a challenge made
+  // from this game). Fire and forget: a failure never stops the game.
+  const shown = api.shown;
+  const finishedNow = state.status === 'finished';
+  useEffect(() => {
+    if (finishedNow || !shown) return;
+    Promise.resolve()
+      .then(() => shown(game.id, Number(round.id)))
+      .catch(() => {});
+  }, [shown, game.id, round.id, finishedNow]);
+
   const tiles = useMemo(() => withColors(round.tiles), [round.tiles]);
   const tileById = (id) => tiles.find((t) => t.id === id);
   const bankTiles = state.bank.map(tileById);
@@ -153,7 +167,12 @@ function SoloPlay({ game, api, onRestart, onPickCategory }) {
       <main className="app">
         <GameOver score={state.score} maxScore={game.maxScore} onRestart={onRestart} onPickCategory={onPickCategory}>
           {/* Signed out: the challenge needs a name. */}
-          <ChallengeButton source={{ soloGameId: game.id }} askName={!getToken()} create={api.challenge} />
+          <ChallengeButton
+            source={{ soloGameId: game.id }}
+            askName={!getToken()}
+            create={api.challenge}
+            gameSolved={Math.round(state.score / POINTS_PER_ROUND)}
+          />
         </GameOver>
         <GuideModal open={guideOpen} onClose={closeGuide} />
       </main>

@@ -5,7 +5,10 @@
 //
 //   POST /api/challenges                       {room_code} | {solo_game_id, name?}  -> { data: challenge }
 //   GET  /api/challenges/{code}                                                     -> { data: challenge }
-//   GET  /api/challenges/{code}/results                                             -> { data: { rounds_total, rows } }
+//   GET  /api/challenges/{code}/results                                             -> { data: { rounds_total, timed, rows } }
+//
+// Timed challenges (timed: true): the score is puzzles solved, ties go to the
+// lower total answer time (time_ms). Older ones send time_ms null.
 //   POST /api/challenges/{code}/guest          {name}  (signed out or a guest)       -> { data: { token, user, challenge } }
 //   POST /api/challenges/{code}/play           (signed in or a guest)                -> { data: challenge }
 //   POST /api/challenges/{code}/rounds/{n}/start                                    -> { data: round }
@@ -18,6 +21,7 @@ import { toXpEntry } from '../xp/xp';
 const MODES = { target_word: 'word', complete_sentence: 'sentence' };
 const path = (code, rest = '') => `/api/challenges/${encodeURIComponent(code)}${rest}`;
 const time = (iso) => (iso ? Date.parse(iso) : NaN);
+const ms = (v) => (v == null || Number.isNaN(Number(v)) ? null : Number(v));
 
 /** Server round -> a round for the game screen (deadline on the server clock). */
 export function toChallengeRound(r, receivedAt = Date.now()) {
@@ -43,6 +47,7 @@ function toPlay(p) {
     name: p.name,
     score: Number(p.score) || 0,
     solved: Number(p.solved) || 0,
+    timeMs: ms(p.time_ms),
     finished: p.finished === true,
     roundsPlayed: Number(p.rounds_played) || 0,
     nextRound: p.next_round ?? null,
@@ -58,11 +63,18 @@ export function toChallenge(body) {
     code: c.code,
     url: c.url ?? null,
     source: c.source ?? null,
-    sender: { name: c.sender?.name ?? 'A friend', solved: Number(c.sender?.solved) || 0, points: Number(c.sender?.points) || 0 },
+    timed: c.timed === true,
+    sender: {
+      name: c.sender?.name ?? 'A friend',
+      solved: Number(c.sender?.solved) || 0,
+      points: Number(c.sender?.points) || 0,
+      timeMs: c.timed === true ? ms(c.sender?.time_ms) : null,
+    },
     category: c.category ?? null,
     difficulty: c.difficulty ?? null,
     roundsTotal: Number(c.rounds_total) || 0,
     roundSeconds: Number(c.round_seconds) || 0,
+    bossSeconds: ms(c.boss_seconds),
     playsCount: Number(c.plays_count) || 0,
     expired: c.expired === true,
     full: c.full === true,
@@ -81,6 +93,7 @@ export function toOutcome(body, number) {
     roundOver: o.round_over === true,
     score: Number(o.score) || 0,
     solved: Number(o.solved) || 0,
+    timeMs: ms(o.time_ms),
     finished: o.finished === true,
     reveal: o.answer ? toAnswer(o.answer, number) : null,
     xp: o.xp ? toXpEntry(o.xp) : null,
@@ -92,11 +105,13 @@ export function toResults(body) {
   const d = body?.data ?? body;
   return {
     roundsTotal: Number(d?.rounds_total) || 0,
+    timed: d?.timed === true,
     rows: (d?.rows ?? []).map((r) => ({
       rank: Number(r.rank) || 0,
       name: r.name,
       solved: Number(r.solved) || 0,
       points: Number(r.points) || 0,
+      timeMs: ms(r.time_ms),
       isGuest: r.is_guest === true,
       isSender: r.is_sender === true,
       isYou: r.is_you === true,
