@@ -933,7 +933,7 @@ describe('XP', () => {
 
     await user.click(screen.getByRole('link', { name: 'Back to Home' }));
     const stats = within(await screen.findByRole('region', { name: 'Your stats' }));
-    expect(stats.getByText('Lv 3')).toBeInTheDocument();
+    expect(await stats.findByText('Lv 3')).toBeInTheDocument();
     expect(stats.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '67');
     // The level sheet has the totals.
     await user.click(stats.getByRole('button', { name: /^Level 3/ }));

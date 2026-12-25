@@ -4,6 +4,7 @@ import { useAuth, useOptionalAuth } from '../auth/AuthContext';
 import { sound } from '../sound/sound';
 import { useSoundSettings } from '../sound/useSound';
 import { howTo } from '../howto/howtoStore';
+import { useInstall } from '../pwa/install';
 
 const pct = (v) => Math.round(v * 100);
 
@@ -76,6 +77,7 @@ function SettingsPanel({ id, onClose, returnFocusTo }) {
           Vibration
         </label>
       )}
+      <InstallApp />
       {auth?.user && (
         <div className="sound-panel__account">
           <p>
@@ -162,5 +164,25 @@ export default function TopBar() {
     <header className={`topbar${pathname.startsWith('/admin') ? ' topbar--wide' : ''}`}>
       <HeaderControls />
     </header>
+  );
+}
+
+/** "Install the app" (Chrome's prompt), or how to add it on iPhone. Hidden once installed. */
+function InstallApp() {
+  const { canPrompt, ios, installed, install } = useInstall();
+  if (installed || (!canPrompt && !ios)) return null;
+
+  return (
+    <div className="sound-panel__account">
+      {canPrompt ? (
+        <button type="button" className="btn btn--small btn--green btn--block" onClick={install}>
+          📲 Install the app
+        </button>
+      ) : (
+        <p>
+          <b>Install the app:</b> tap Share, then <b>Add to Home Screen</b>. Practice then works offline.
+        </p>
+      )}
+    </div>
   );
 }

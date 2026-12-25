@@ -3128,3 +3128,102 @@ a {
   justify-items: center;
   gap: 10px;
 }
+
+/* ---- Offline practice (step 11) ---- */
+.offline-banner {
+  margin: 0;
+  padding: 6px 12px;
+  background: var(--bg-deep);
+  color: var(--on-dark);
+  font-size: 0.9rem;
+  font-weight: 800;
+  text-align: center;
+}
+.offline-banner a {
+  color: var(--yellow);
+}
+.needs-connection {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+.needs-connection__icon {
+  margin: 0;
+  font-size: 2.4rem;
+}
+.needs-connection .title {
+  color: var(--ink);
+  font-size: 1.4rem;
+}
+.needs-connection .subtitle {
+  color: var(--ink-soft);
+}
+.practice__title {
+  margin: 4px 0 0;
+  font-size: 1.6rem;
+}
+.practice__note {
+  margin: 0 0 12px;
+}
+.practice__section {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 14px;
+}
+.practice__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.practice__pack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.practice__pack-text {
+  display: grid;
+}
+.practice__pack-text small {
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+.practice__pack-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.practice__empty {
+  margin: 0;
+  color: var(--on-dark-soft);
+  font-weight: 700;
+}
+.practice__done {
+  margin-top: 8px;
+}
+.update-toast {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 10px 14px;
+  font-weight: 800;
+}
+/* The HUD has room for "· no stars" only on wider screens; the label always says it. */
+@media (max-width: 420px) {
+  .practice__pill-more {
+    display: none;
+  }
+}

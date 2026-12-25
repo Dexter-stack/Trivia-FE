@@ -8,6 +8,9 @@ import JoinScreen from './screens/JoinScreen';
 import LoginScreen from './screens/LoginScreen';
 import SignupScreen from './screens/SignupScreen';
 import HomeScreen from './screens/HomeScreen';
+import OfflineBanner from './offline/OfflineBanner';
+import RequireOnline from './offline/RequireOnline';
+import UpdateToast from './pwa/UpdateToast';
 
 // Loaded on demand, so the front page doesn't download the game, sockets or admin.
 const RoomScreen = lazy(() => import('./screens/RoomScreen'));
@@ -15,6 +18,7 @@ const SoloGame = lazy(() => import('./screens/SoloGame'));
 const DailyScreen = lazy(() => import('./screens/DailyScreen'));
 const ChallengeScreen = lazy(() => import('./screens/ChallengeScreen'));
 const LeaderboardScreen = lazy(() => import('./screens/LeaderboardScreen'));
+const PracticeScreen = lazy(() => import('./screens/PracticeScreen'));
 const PuzzlesScreen = lazy(() => import('./admin/PuzzlesScreen'));
 const PuzzleEditScreen = lazy(() => import('./admin/PuzzleEditScreen'));
 
@@ -50,11 +54,13 @@ function RoomRoute() {
 export default function App() {
   return (
     <>
+      <OfflineBanner />
       <TopBar />
       <Suspense fallback={<p className="screen-message">Loading…</p>}>
         <AppRoutes />
       </Suspense>
       <HowToPlayDialog />
+      <UpdateToast />
     </>
   );
 }
@@ -64,11 +70,34 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={<LoginScreen />} />
       <Route path="/signup" element={<SignupScreen />} />
-      <Route path="/solo" element={<SoloGame />} />
+      <Route
+        path="/solo"
+        element={
+          <RequireOnline what="Solo">
+            <SoloGame />
+          </RequireOnline>
+        }
+      />
+      {/* Offline practice: open to everyone, works with no connection. */}
+      <Route path="/practice" element={<PracticeScreen />} />
       {/* Open to everyone: only accounts earn stars and keep a streak. */}
-      <Route path="/daily" element={<DailyScreen />} />
+      <Route
+        path="/daily"
+        element={
+          <RequireOnline what="The daily puzzle">
+            <DailyScreen />
+          </RequireOnline>
+        }
+      />
       {/* Challenge links: anyone can play, signed-out friends as guests. */}
-      <Route path="/c/:code" element={<ChallengeScreen />} />
+      <Route
+        path="/c/:code"
+        element={
+          <RequireOnline what="A challenge">
+            <ChallengeScreen />
+          </RequireOnline>
+        }
+      />
       <Route
         path="/"
         element={
@@ -87,14 +116,20 @@ function AppRoutes() {
       />
       <Route
         path="/room/:code"
-        element={<RoomRoute />}
+        element={
+          <RequireOnline what="A room">
+            <RoomRoute />
+          </RequireOnline>
+        }
       />
       <Route
         path="/leaderboard"
         element={
-          <RequireAuth>
-            <LeaderboardScreen />
-          </RequireAuth>
+          <RequireOnline what="The leaderboard">
+            <RequireAuth>
+              <LeaderboardScreen />
+            </RequireAuth>
+          </RequireOnline>
         }
       />
       <Route
