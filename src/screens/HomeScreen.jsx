@@ -168,6 +168,9 @@ export default function HomeScreen({ api = homeApi }) {
         <Link className="link-btn" to="/leaderboard">
           <span aria-hidden="true">🏆 </span>Leaderboard
         </Link>
+        <Link className="link-btn" to="/practice">
+          <span aria-hidden="true">📥 </span>Offline practice
+        </Link>
         {isAdmin && (
           <Link className="link-btn" to="/admin/puzzles">
             Manage puzzles

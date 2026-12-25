@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { Navigate, useLocation } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 import * as authApi from '../api/auth';
 import { setUnauthorizedHandler } from '../api/client';
 import { getToken, setToken } from '../api/token';
@@ -44,6 +44,13 @@ export function AuthProvider({ children }) {
     // Only on mount: later checks are started explicitly via retry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Opened offline with a saved token: sign in again once the connection is back.
+  useEffect(() => {
+    if (state.status !== 'error') return undefined;
+    window.addEventListener('online', verify);
+    return () => window.removeEventListener('online', verify);
+  }, [state.status, verify]);
 
   // A guest's token is its identity: send it when signing in or up so the
   // server moves the guest's scores to the account. The guest token stops
@@ -128,6 +135,9 @@ export function RequireAuth({ children, fallback = null, redirectTo = '/login' }
         <button type="button" className="btn" onClick={retry}>
           Try again
         </button>
+        <Link className="link-btn" to="/practice">
+          Play offline practice
+        </Link>
       </div>
     );
   }

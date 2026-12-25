@@ -32,3 +32,10 @@ vi.mock('../api/coins', async (importOriginal) => ({
   ...(await importOriginal()),
   fetchCoins: vi.fn(() => Promise.reject(new Error('No network in tests'))),
 }));
+
+// Online unless a test goes offline (navigator.onLine plus the window event).
+export function setOnline(online) {
+  Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => online });
+  window.dispatchEvent(new Event(online ? 'online' : 'offline'));
+}
+beforeEach(() => browser && setOnline(true));
