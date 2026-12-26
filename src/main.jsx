@@ -13,11 +13,14 @@ import { AuthProvider } from './auth/AuthContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import { sound } from './sound/sound';
 import { captureInstallPrompt } from './pwa/install';
+import { installStaleBuildRecovery } from './pwa/freshness';
 
 // Audio unlocks on the first tap or key press (browser autoplay rules).
 sound.install();
 // Keep Chrome's install prompt for the "Install the app" button.
 captureInstallPrompt();
+// A phone still on an old version can't find a new screen's file: switch to the new version.
+installStaleBuildRecovery();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

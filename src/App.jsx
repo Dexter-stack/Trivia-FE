@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { Navigate, Route, Routes, useParams, useSearchParams } from 'react-router';
 import { RequireAdmin, RequireAuth, useAuth } from './auth/AuthContext';
 import LandingPage from './landing/LandingPage';
@@ -12,33 +12,36 @@ import HomeScreen from './screens/HomeScreen';
 import OfflineBanner from './offline/OfflineBanner';
 import RequireOnline from './offline/RequireOnline';
 import UpdateToast from './pwa/UpdateToast';
+import { lazyScreen } from './pwa/freshness';
 
 // Loaded on demand, so the front page doesn't download the game, sockets or admin.
-const RoomScreen = lazy(() => import('./screens/RoomScreen'));
-const SoloGame = lazy(() => import('./screens/SoloGame'));
-const DailyScreen = lazy(() => import('./screens/DailyScreen'));
-const ChallengeScreen = lazy(() => import('./screens/ChallengeScreen'));
-const LeaderboardScreen = lazy(() => import('./screens/LeaderboardScreen'));
-const PracticeScreen = lazy(() => import('./screens/PracticeScreen'));
-const PuzzlesScreen = lazy(() => import('./admin/PuzzlesScreen'));
-const PuzzleEditScreen = lazy(() => import('./admin/PuzzleEditScreen'));
-const AdminOverviewScreen = lazy(() => import('./admin/AdminOverviewScreen'));
-const AdminDailyScreen = lazy(() => import('./admin/AdminDailyScreen'));
-const AdminPlayersScreen = lazy(() => import('./admin/AdminPlayersScreen'));
-const AdminPlayerScreen = lazy(() => import('./admin/AdminPlayerScreen'));
-const AdminReportsScreen = lazy(() => import('./admin/AdminReportsScreen'));
-const AdminLogScreen = lazy(() => import('./admin/AdminLogScreen'));
-const AdminCompetitionsScreen = lazy(() => import('./admin/AdminCompetitionsScreen'));
-const AdminCompetitionScreen = lazy(() => import('./admin/AdminCompetitionScreen'));
-const AdminGroupsScreen = lazy(() => import('./admin/AdminGroupsScreen'));
-const AdminBrandsScreen = lazy(() => import('./admin/AdminBrandsScreen'));
-const AdminSponsoredGamesScreen = lazy(() => import('./admin/AdminSponsoredGamesScreen'));
-const AdminSponsoredScreen = lazy(() => import('./admin/AdminSponsoredScreen'));
-const SponsoredGamesScreen = lazy(() => import('./screens/SponsoredGamesScreen'));
-const SponsoredScreen = lazy(() => import('./screens/SponsoredScreen'));
-const CompetitionsScreen = lazy(() => import('./screens/CompetitionsScreen'));
-const CompetitionScreen = lazy(() => import('./screens/CompetitionScreen'));
-const ProfileScreen = lazy(() => import('./screens/ProfileScreen'));
+// lazyScreen: if a phone on an old version can't find a screen's file, it
+// switches to the new version instead of failing.
+const RoomScreen = lazyScreen(() => import('./screens/RoomScreen'));
+const SoloGame = lazyScreen(() => import('./screens/SoloGame'));
+const DailyScreen = lazyScreen(() => import('./screens/DailyScreen'));
+const ChallengeScreen = lazyScreen(() => import('./screens/ChallengeScreen'));
+const LeaderboardScreen = lazyScreen(() => import('./screens/LeaderboardScreen'));
+const PracticeScreen = lazyScreen(() => import('./screens/PracticeScreen'));
+const PuzzlesScreen = lazyScreen(() => import('./admin/PuzzlesScreen'));
+const PuzzleEditScreen = lazyScreen(() => import('./admin/PuzzleEditScreen'));
+const AdminOverviewScreen = lazyScreen(() => import('./admin/AdminOverviewScreen'));
+const AdminDailyScreen = lazyScreen(() => import('./admin/AdminDailyScreen'));
+const AdminPlayersScreen = lazyScreen(() => import('./admin/AdminPlayersScreen'));
+const AdminPlayerScreen = lazyScreen(() => import('./admin/AdminPlayerScreen'));
+const AdminReportsScreen = lazyScreen(() => import('./admin/AdminReportsScreen'));
+const AdminLogScreen = lazyScreen(() => import('./admin/AdminLogScreen'));
+const AdminCompetitionsScreen = lazyScreen(() => import('./admin/AdminCompetitionsScreen'));
+const AdminCompetitionScreen = lazyScreen(() => import('./admin/AdminCompetitionScreen'));
+const AdminGroupsScreen = lazyScreen(() => import('./admin/AdminGroupsScreen'));
+const AdminBrandsScreen = lazyScreen(() => import('./admin/AdminBrandsScreen'));
+const AdminSponsoredGamesScreen = lazyScreen(() => import('./admin/AdminSponsoredGamesScreen'));
+const AdminSponsoredScreen = lazyScreen(() => import('./admin/AdminSponsoredScreen'));
+const SponsoredGamesScreen = lazyScreen(() => import('./screens/SponsoredGamesScreen'));
+const SponsoredScreen = lazyScreen(() => import('./screens/SponsoredScreen'));
+const CompetitionsScreen = lazyScreen(() => import('./screens/CompetitionsScreen'));
+const CompetitionScreen = lazyScreen(() => import('./screens/CompetitionScreen'));
+const ProfileScreen = lazyScreen(() => import('./screens/ProfileScreen'));
 
 /** Accounts and guests get the home screen (guests without account-only stats). A guest opening /?pin=CODE gets the join form. */
 function Home() {

@@ -1,8 +1,9 @@
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { lazyScreen } from '../pwa/freshness';
 import { howTo } from './howtoStore';
 
 // Loaded when first opened, so the walkthrough isn't part of the first page load.
-const HowToPlay = lazy(() => import('./HowToPlay'));
+const HowToPlay = lazyScreen(() => import('./HowToPlay'));
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
