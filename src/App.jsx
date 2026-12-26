@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useParams, useSearchParams } from 'react-route
 import { RequireAdmin, RequireAuth, useAuth } from './auth/AuthContext';
 import LandingPage from './landing/LandingPage';
 import TopBar from './components/TopBar';
+import BottomNav from './components/BottomNav';
 import HowToPlayDialog from './howto/HowToPlayDialog';
 import JoinScreen from './screens/JoinScreen';
 import LoginScreen from './screens/LoginScreen';
@@ -32,6 +33,7 @@ const AdminCompetitionScreen = lazy(() => import('./admin/AdminCompetitionScreen
 const AdminGroupsScreen = lazy(() => import('./admin/AdminGroupsScreen'));
 const CompetitionsScreen = lazy(() => import('./screens/CompetitionsScreen'));
 const CompetitionScreen = lazy(() => import('./screens/CompetitionScreen'));
+const ProfileScreen = lazy(() => import('./screens/ProfileScreen'));
 
 /** Accounts and guests get the home screen (guests without account-only stats). A guest opening /?pin=CODE gets the join form. */
 function Home() {
@@ -70,6 +72,7 @@ export default function App() {
       <Suspense fallback={<p className="screen-message">Loading…</p>}>
         <AppRoutes />
       </Suspense>
+      <BottomNav />
       <HowToPlayDialog />
       <UpdateToast />
     </>
@@ -148,6 +151,14 @@ function AppRoutes() {
           <RequireOnline what="A room">
             <RoomRoute />
           </RequireOnline>
+        }
+      />
+      <Route
+        path="/profile"
+        element={
+          <RequireAuth>
+            <ProfileScreen />
+          </RequireAuth>
         }
       />
       <Route

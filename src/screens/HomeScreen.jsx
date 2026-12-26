@@ -12,6 +12,7 @@ import DailyCard, { useDaily } from '../daily/DailyCard';
 import CompetitionLine, { fetchCompetitionLine } from '../competition/CompetitionLine';
 import HostMatchForm from '../multiplayer/HostMatchForm';
 import StatsRow from '../home/StatsRow';
+import WeeklyRankCard, { fetchWeeklyRank } from '../home/WeeklyRankCard';
 import { CoinsSheet, HostNeedsAccount, LevelSheet } from '../home/HomeSheets';
 import { sound } from '../sound/sound';
 
@@ -66,14 +67,19 @@ function useWallet(api, enabled) {
 
 /**
  * Home, for accounts and guests: header, stats (accounts only), today's
- * puzzle, then the three ways to play. Hosting and joining open in sheets.
+ * puzzle, Play solo with Host and Join side by side under it, then this
+ * week's rank. Hosting and joining open in sheets. The bottom bar
+ * (BottomNav) leads to the leaderboard and Profile; sound is in Settings.
  */
 export default function HomeScreen({ api = homeApi }) {
   const { user, updateUser } = useAuth();
   const navigate = useNavigate();
   const account = Boolean(user) && !user.is_guest;
   const isAdmin = Boolean(user?.is_admin);
-  const day = useDaily(api.daily);
+  // Bumped when the next daily puzzle comes out, to load it.
+  const [dayKey, setDayKey] = useState(0);
+  const nextPuzzle = useCallback(() => setDayKey((k) => k + 1), []);
+  const day = useDaily(api.daily, dayKey);
   const coins = useWallet(api, account);
   const [sheet, setSheet] = useState(null); // 'level' | 'coins' | 'host' | 'join' | null
   const close = useCallback(() => setSheet(null), []);
@@ -120,7 +126,7 @@ export default function HomeScreen({ api = homeApi }) {
           {user && <Avatar id={user.id} name={user.name} />}
           <span className="home-head__name">Hi, {firstName(user?.name)}</span>
         </div>
-        <HeaderControls />
+        <HeaderControls mute={false} />
       </header>
 
       {account ? (
@@ -143,45 +149,34 @@ export default function HomeScreen({ api = homeApi }) {
       )}
 
       {user && <RejoinCard userId={user.id} />}
-      <DailyCard day={day} />
+      <DailyCard day={day} onNextPuzzle={nextPuzzle} />
       <CompetitionLine load={fetchCompetitionLine} />
 
       <nav className="home-play" aria-label="Play">
-        <Link className="btn btn--yellow btn--block" to="/solo">
-          <span aria-hidden="true">🧩 </span>Play solo
+        <Link className="btn btn--yellow btn--block home-play__main" to="/solo" aria-label="Play solo, solve at your own pace">
+          <span className="home-play__label">
+            <span aria-hidden="true">🧩 </span>Play solo
+          </span>
+          <span className="home-play__sub">Solve at your own pace</span>
         </Link>
-        <button type="button" className="btn btn--green btn--block" onClick={() => setSheet('host')}>
-          <span aria-hidden="true">🎮 </span>Host a match
-        </button>
-        {account ? (
-          <button type="button" className="btn btn--blue btn--block" onClick={() => setSheet('join')}>
-            <span aria-hidden="true">🔢 </span>Join with code
+        <div className="home-play__pair">
+          <button type="button" className="btn btn--green home-play__side" onClick={() => setSheet('host')}>
+            <span aria-hidden="true">🎮</span>Host a match
           </button>
-        ) : (
-          // A guest's join needs a name too: the join screen has both.
-          <Link className="btn btn--blue btn--block" to="/join">
-            <span aria-hidden="true">🔢 </span>Join with code
-          </Link>
-        )}
+          {account ? (
+            <button type="button" className="btn btn--blue home-play__side" onClick={() => setSheet('join')}>
+              <span aria-hidden="true">🔢</span>Join with code
+            </button>
+          ) : (
+            // A guest's join needs a name too: the join screen has both.
+            <Link className="btn btn--blue home-play__side" to="/join">
+              <span aria-hidden="true">🔢</span>Join with code
+            </Link>
+          )}
+        </div>
       </nav>
 
-      <div className="grow" />
-      <footer className="home-foot">
-        <Link className="link-btn" to="/leaderboard">
-          <span aria-hidden="true">🏆 </span>Leaderboard
-        </Link>
-        <Link className="link-btn" to="/competitions">
-          <span aria-hidden="true">🏅 </span>Competitions
-        </Link>
-        <Link className="link-btn" to="/practice">
-          <span aria-hidden="true">📥 </span>Offline practice
-        </Link>
-        {isAdmin && (
-          <Link className="link-btn" to="/admin">
-            Admin
-          </Link>
-        )}
-      </footer>
+      <WeeklyRankCard guest={!account} load={fetchWeeklyRank} />
 
       {account && <LevelSheet open={sheet === 'level'} onClose={close} xp={user.xp} />}
       {account && (

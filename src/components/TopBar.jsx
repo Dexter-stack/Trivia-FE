@@ -5,6 +5,7 @@ import { sound } from '../sound/sound';
 import { useSoundSettings } from '../sound/useSound';
 import { howTo } from '../howto/howtoStore';
 import { useInstall } from '../pwa/install';
+import { isTabScreen } from './BottomNav';
 
 const pct = (v) => Math.round(v * 100);
 
@@ -110,8 +111,12 @@ function SettingsPanel({ id, onClose, returnFocusTo }) {
   );
 }
 
-/** How to play, mute, and sound settings: the controls in every screen's header. */
-export function HeaderControls({ howToPlay = true }) {
+/**
+ * How to play, mute, and sound settings: the controls in every screen's
+ * header. The tab screens (Home, Leaderboard, Profile) leave mute out
+ * (`mute={false}`): "Sound on" is in Settings. Games keep it in view.
+ */
+export function HeaderControls({ howToPlay = true, mute = true }) {
   const settings = useSoundSettings();
   const [panel, setPanel] = useState(false);
   const closePanel = useCallback(() => setPanel(false), []);
@@ -125,15 +130,17 @@ export function HeaderControls({ howToPlay = true }) {
           <span aria-hidden="true">?</span>
         </button>
       )}
-      <button
-        type="button"
-        className={`topbar__btn${settings.muted ? ' is-off' : ''}`}
-        onClick={() => sound.toggleMuted()}
-        aria-pressed={settings.muted}
-        aria-label="Mute sound"
-      >
-        <span aria-hidden="true">{settings.muted ? '🔇' : '🔊'}</span>
-      </button>
+      {mute && (
+        <button
+          type="button"
+          className={`topbar__btn${settings.muted ? ' is-off' : ''}`}
+          onClick={() => sound.toggleMuted()}
+          aria-pressed={settings.muted}
+          aria-label="Mute sound"
+        >
+          <span aria-hidden="true">{settings.muted ? '🔇' : '🔊'}</span>
+        </button>
+      )}
       <button
         ref={gearRef}
         type="button"
@@ -160,9 +167,10 @@ export default function TopBar() {
   const front = pathname === '/' && !new URLSearchParams(search).has('pin');
   // Signed out: the landing page. Signed in (accounts and guests): Home.
   if (front && (status === 'anonymous' || status === 'authed')) return null;
+  const tab = isTabScreen(pathname, search);
   return (
-    <header className={`topbar${pathname.startsWith('/admin') ? ' topbar--wide' : ''}`}>
-      <HeaderControls />
+    <header className={`topbar${pathname.startsWith('/admin') ? ' topbar--wide' : ''}${tab ? ' topbar--tab' : ''}`}>
+      <HeaderControls mute={!tab} />
     </header>
   );
 }

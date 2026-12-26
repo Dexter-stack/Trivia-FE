@@ -277,13 +277,7 @@ export default function LeaderboardScreen() {
 
   return (
     <main className="app">
-      <div className="home-top">
-        <Link to="/" className="icon-btn" aria-label="Home">
-          ←
-        </Link>
-        <p className="brand">[ REBUS PUZZLE GAME ]</p>
-        <span className="icon-btn icon-btn--ghost" aria-hidden="true" />
-      </div>
+      <p className="brand">[ REBUS PUZZLE GAME ]</p>
       <p className="crown" aria-hidden="true">
         🏆
       </p>
@@ -350,11 +344,6 @@ export default function LeaderboardScreen() {
           <BoardBody boardId={boardId} board={board} scope={scope} state={viewing} />
         )}
       </div>
-
-      <div className="grow" />
-      <Link className="btn btn--block" to="/">
-        Back to Home
-      </Link>
     </main>
   );
 }

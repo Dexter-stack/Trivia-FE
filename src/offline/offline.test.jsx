@@ -56,13 +56,17 @@ describe('offline', () => {
     setToken(null);
   });
 
-  it('links to practice from Home', async () => {
+  it('links to practice from Profile, one tap from Home', async () => {
+    const user = userEvent.setup();
     setToken('tok');
     authApi.fetchMe.mockResolvedValue({ id: 1, name: 'Ann' });
-    renderApp('/');
-
-    expect(await screen.findByRole('link', { name: 'Offline practice' })).toHaveAttribute('href', '/practice');
-    setToken(null);
+    try {
+      renderApp('/');
+      await user.click(await screen.findByRole('link', { name: 'Profile' }));
+      expect(await screen.findByRole('link', { name: 'Offline practice' })).toHaveAttribute('href', '/practice');
+    } finally {
+      setToken(null);
+    }
   });
 });
 

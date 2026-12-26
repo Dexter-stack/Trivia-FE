@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import DailyScreen from './DailyScreen';
-import DailyCard from '../daily/DailyCard';
+import DailyCard, { untilNext } from '../daily/DailyCard';
 import { toDaily } from '../api/daily';
 import { shareResult, shareText, whatsappUrl } from '../daily/share';
 import { ApiError } from '../api/client';
@@ -168,22 +168,39 @@ describe('sharing', () => {
 });
 
 describe('home daily card', () => {
-  it('shows the streak and whether today is done', async () => {
+  it('once done: no streak, a countdown to the next puzzle, See result and Share', async () => {
+    const user = userEvent.setup();
+    const share = vi.fn().mockResolvedValue('shared');
     const load = vi.fn().mockResolvedValue(toDaily(serverDay({ triesUsed: 1, solved: true, finished: true, streak: streakOf(4), grid: ['🟩🟩'] })));
     render(
       <MemoryRouter>
-        <DailyCard load={load} />
+        <DailyCard load={load} share={share} />
       </MemoryRouter>,
     );
-    // Done today: one slim line with the streak and "See result".
     const card = within(await screen.findByRole('region', { name: "Today's puzzle" }));
     expect(card.getByText(/Daily #\d+ done/)).toBeInTheDocument();
-    expect(card.getByText(/🔥 4/)).toBeInTheDocument();
+    expect(card.getByText(/^Next puzzle in 5h 1[12]m$/)).toBeInTheDocument();
+    expect(card.queryByText(/🔥/)).not.toBeInTheDocument();
     expect(card.getByRole('link', { name: 'See result' })).toHaveAttribute('href', '/daily');
-    expect(card.queryByRole('link', { name: 'Play' })).not.toBeInTheDocument();
+    expect(card.queryByRole('link', { name: /Play/ })).not.toBeInTheDocument();
+
+    await user.click(card.getByRole('button', { name: 'Share' }));
+    expect(share).toHaveBeenCalledWith(expect.stringMatching(/^Rebus Daily #\d+ 🧩 1\/3\n🟩🟩\n/));
   });
 
-  it('is the main card with a big Play button until today is done', () => {
+  it('asks for the next puzzle once the countdown runs out', async () => {
+    const onNextPuzzle = vi.fn();
+    const day = { ...toDaily(serverDay({ triesUsed: 3, finished: true })), resetsAt: Date.now() - 1000 };
+    render(
+      <MemoryRouter>
+        <DailyCard day={day} onNextPuzzle={onNextPuzzle} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('The next puzzle is ready')).toBeInTheDocument();
+    await waitFor(() => expect(onNextPuzzle).toHaveBeenCalledTimes(1));
+  });
+
+  it("stands out with Play today's puzzle until today is done, without the streak", () => {
     const day = toDaily(serverDay({ streak: streakOf(2) }));
     render(
       <MemoryRouter>
@@ -191,8 +208,24 @@ describe('home daily card', () => {
       </MemoryRouter>,
     );
     const card = within(screen.getByRole('region', { name: "Today's puzzle" }));
-    expect(card.getByText(/2-day streak/)).toBeInTheDocument();
-    expect(card.getByRole('link', { name: 'Play' })).toHaveAttribute('href', '/daily');
+    expect(card.queryByText(/streak/)).not.toBeInTheDocument();
+    expect(card.getByRole('link', { name: "Play today's puzzle" })).toHaveAttribute('href', '/daily');
+  });
+
+  it('says Keep going after a first try', () => {
+    render(
+      <MemoryRouter>
+        <DailyCard day={toDaily(serverDay({ triesUsed: 1 }))} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'Keep going' })).toBeInTheDocument();
+  });
+
+  it('formats the time left', () => {
+    expect(untilNext(5 * 3600_000 + 12 * 60_000)).toBe('5h 12m');
+    expect(untilNext(2 * 3600_000)).toBe('2h');
+    expect(untilNext(42 * 60_000)).toBe('42m');
+    expect(untilNext(20_000)).toBe('under a minute');
   });
 
   it('stays hidden when the day cannot load', async () => {

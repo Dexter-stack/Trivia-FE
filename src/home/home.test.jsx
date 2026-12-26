@@ -63,12 +63,17 @@ describe('home', () => {
     expect(await stats.findByRole('button', { name: /40 coins/ })).toBeInTheDocument();
     expect(await stats.findByLabelText('3-day streak')).toBeInTheDocument();
     expect(stats.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '350');
-    // The three ways to play, and the leaderboard link.
-    expect(screen.getByRole('link', { name: 'Play solo' })).toHaveAttribute('href', '/solo');
-    expect(screen.getByRole('button', { name: 'Host a match' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Join with code' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Leaderboard' })).toHaveAttribute('href', '/leaderboard');
+    // The level bar says how many stars are left.
+    expect(stats.getByText('350 ⭐ to level 5')).toBeInTheDocument();
+    // Play solo first (with its subtitle), then Host and Join side by side.
+    const play = within(screen.getByRole('navigation', { name: 'Play' }));
+    expect(play.getByRole('link', { name: 'Play solo, solve at your own pace' })).toHaveAttribute('href', '/solo');
+    expect(play.getByRole('button', { name: 'Host a match' })).toBeInTheDocument();
+    expect(play.getByRole('button', { name: 'Join with code' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument(); // it lives in settings
+    // Sound is in Settings, not in Home's header.
+    expect(screen.queryByRole('button', { name: 'Mute sound' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument();
   });
 
   it('collects today\'s coins from the row, then hides the button', async () => {
@@ -119,17 +124,27 @@ describe('home', () => {
     }
   });
 
-  it('shows the big Play card while the daily is not done', async () => {
+  it("shows Play today's puzzle while the daily is not done", async () => {
     await renderHome(fakeApi());
     const card = within(await screen.findByRole('region', { name: "Today's puzzle" }));
-    expect(card.getByRole('link', { name: 'Play' })).toHaveAttribute('href', '/daily');
+    expect(card.getByRole('link', { name: "Play today's puzzle" })).toHaveAttribute('href', '/daily');
   });
 
-  it('shrinks the daily card to one line once done', async () => {
+  it('shows See result and Share once the daily is done, and loads the next one when it comes out', async () => {
+    const api = fakeApi({ today: { ...day({ finished: true }), resetsAt: Date.now() - 1000 } });
+    api.daily.mockResolvedValueOnce({ ...day({ finished: true }), resetsAt: Date.now() - 1000 }).mockResolvedValue(day());
+    await renderHome(api);
+    expect(await screen.findByRole('link', { name: "Play today's puzzle" })).toBeInTheDocument();
+    expect(api.daily).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the streak in the stats row, off the done daily card', async () => {
     await renderHome(fakeApi({ today: day({ finished: true }) }));
     const card = within(await screen.findByRole('region', { name: "Today's puzzle" }));
     expect(card.getByRole('link', { name: 'See result' })).toBeInTheDocument();
-    expect(card.queryByRole('link', { name: 'Play' })).not.toBeInTheDocument();
+    expect(card.getByRole('button', { name: 'Share' })).toBeInTheDocument();
+    expect(card.queryByText(/🔥/)).not.toBeInTheDocument();
+    expect(await screen.findByLabelText('3-day streak')).toBeInTheDocument();
   });
 
   it('hides account stats for guests, and never asks for coins', async () => {
@@ -139,6 +154,7 @@ describe('home', () => {
     expect(screen.queryByRole('region', { name: 'Your stats' })).not.toBeInTheDocument();
     expect(screen.getByText(/to save your stars, coins and streak/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Join with code' })).toHaveAttribute('href', '/join');
+    expect(screen.getByRole('link', { name: /Sign up to get a weekly rank/ })).toHaveAttribute('href', '/signup');
     expect(api.wallet).not.toHaveBeenCalled();
   });
 });
