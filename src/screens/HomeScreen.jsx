@@ -10,6 +10,7 @@ import RejoinCard from '../components/RejoinCard';
 import { HeaderControls } from '../components/TopBar';
 import DailyCard, { useDaily } from '../daily/DailyCard';
 import CompetitionLine, { fetchCompetitionLine } from '../competition/CompetitionLine';
+import SponsoredLine, { fetchSponsoredLine } from '../sponsored/SponsoredLine';
 import HostMatchForm from '../multiplayer/HostMatchForm';
 import StatsRow from '../home/StatsRow';
 import WeeklyRankCard, { fetchWeeklyRank } from '../home/WeeklyRankCard';
@@ -151,6 +152,7 @@ export default function HomeScreen({ api = homeApi }) {
       {user && <RejoinCard userId={user.id} />}
       <DailyCard day={day} onNextPuzzle={nextPuzzle} />
       <CompetitionLine load={fetchCompetitionLine} />
+      <SponsoredLine load={fetchSponsoredLine} />
 
       <nav className="home-play" aria-label="Play">
         <Link className="btn btn--yellow btn--block home-play__main" to="/solo" aria-label="Play solo, solve at your own pace">

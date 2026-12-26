@@ -55,7 +55,10 @@ const competition = (extra = {}) => ({
   ends_at: '2027-01-10T19:00:00.000Z',
   top_n: 10,
   min_players: 5,
+  has_prize: false,
   prize: null,
+  prize_winners: null,
+  prize_contact: null,
   sponsor_name: null,
   sponsor_logo_url: null,
   cancelled_reason: null,
@@ -119,7 +122,15 @@ describe('admin competitions', () => {
     await user.type(screen.getByLabelText('Top scorers counted'), '3');
     await user.type(screen.getByLabelText('Starts (Nigeria time)'), '2027-01-10T18:00');
     await user.type(screen.getByLabelText('Ends (Nigeria time)'), '2027-01-10T20:00');
-    await user.type(screen.getByLabelText('Prize (optional)'), 'Data');
+    // The prize is off by default, with its fields hidden.
+    const prizeSwitch = screen.getByRole('switch', { name: 'This game has a prize' });
+    expect(prizeSwitch).not.toBeChecked();
+    expect(screen.queryByLabelText('Prize description')).not.toBeInTheDocument();
+    await user.click(prizeSwitch);
+    await user.type(screen.getByLabelText('Prize description'), 'Data');
+    await user.clear(screen.getByLabelText('How many winners'));
+    await user.type(screen.getByLabelText('How many winners'), '3');
+    await user.type(screen.getByLabelText('How winners will be contacted'), 'By email');
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
 
     expect(api.createCompetition).toHaveBeenCalledWith(
@@ -133,7 +144,10 @@ describe('admin competitions', () => {
         seconds: 30,
         starts_at: '2027-01-10T18:00',
         ends_at: '2027-01-10T20:00',
+        has_prize: true,
         prize: 'Data',
+        prize_winners: 3,
+        prize_contact: 'By email',
         sponsor_name: null,
       }),
     );
@@ -153,9 +167,22 @@ describe('admin competitions', () => {
     expect(await screen.findByText(/pick fewer puzzles or more categories/)).toBeInTheDocument();
   });
 
-  it('locks puzzles and rules once live: only the name, prize and sponsor are sent', async () => {
+  it('sends no prize when the switch is off', async () => {
     const user = userEvent.setup();
-    const live = competition({ status: 'live', locked: true, players: 4, entries: 6 });
+    const api = fakeApi();
+    renderAt('/admin/competitions/new', '/admin/competitions/new', <AdminCompetitionScreen api={api} />);
+    await user.type(await screen.findByLabelText('Name'), 'Cup');
+    await user.type(screen.getByLabelText('Starts (Nigeria time)'), '2027-01-10T18:00');
+    await user.type(screen.getByLabelText('Ends (Nigeria time)'), '2027-01-10T20:00');
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    const sent = api.createCompetition.mock.calls[0][0];
+    expect(sent.has_prize).toBe(false);
+    expect(sent).not.toHaveProperty('prize');
+  });
+
+  it('locks puzzles, rules and the prize once live: only the name and sponsor are sent', async () => {
+    const user = userEvent.setup();
+    const live = competition({ status: 'live', locked: true, players: 4, entries: 6, has_prize: true, prize: 'Data', prize_winners: 3, prize_contact: 'By email' });
     const api = fakeApi({ competition: vi.fn().mockResolvedValue(live), updateCompetition: vi.fn().mockResolvedValue(live) });
     renderAt('/admin/competitions/5', '/admin/competitions/:id', <AdminCompetitionScreen api={api} />);
 
@@ -164,11 +191,14 @@ describe('admin competitions', () => {
     expect(screen.getByLabelText('Top scorers counted')).toBeDisabled();
     expect(screen.getByLabelText('Starts (Nigeria time)')).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Reshuffle puzzles' })).not.toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'This game has a prize' })).toBeDisabled();
+    expect(screen.getByLabelText('Prize description')).toBeDisabled();
+    expect(screen.getByText(/The prize can't be added, changed or removed once the game has started/)).toBeInTheDocument();
 
     await user.clear(screen.getByLabelText('Name'));
     await user.type(screen.getByLabelText('Name'), 'Campus Cup Finals');
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(api.updateCompetition).toHaveBeenCalledWith(5, { name: 'Campus Cup Finals', prize: null, sponsor_name: null });
+    expect(api.updateCompetition).toHaveBeenCalledWith(5, { name: 'Campus Cup Finals', sponsor_name: null });
   });
 
   it('schedules a draft, and asks for a reason before cancelling', async () => {

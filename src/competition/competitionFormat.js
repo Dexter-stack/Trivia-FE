@@ -2,7 +2,7 @@
 
 const LAGOS = 'Africa/Lagos';
 
-/** "Sat 10 Jan, 6:00 pm" in Nigeria time, whatever the device's zone. */
+/** "Sat 10 Jan, 6:00 pm" in Nigeria time, whatever the device's zone (admin screens). */
 export function lagosTime(ms) {
   if (!Number.isFinite(ms)) return '';
   return new Intl.DateTimeFormat('en-GB', {
@@ -15,6 +15,23 @@ export function lagosTime(ms) {
     timeZone: LAGOS,
   }).format(ms);
 }
+
+/** "Sat 10 Jan, 6:00 pm" in the player's own time zone (what players see). */
+export function localTime(ms, timeZone = undefined) {
+  if (!Number.isFinite(ms)) return '';
+  return new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    ...(timeZone ? { timeZone } : {}),
+  }).format(ms);
+}
+
+/** "3 winners", "1 winner" */
+export const winnersText = (n) => (n ? `${n} ${n === 1 ? 'winner' : 'winners'}` : null);
 
 /** "2d 4h", "3h 05m", "4:09": a countdown, coarser the further away. */
 export function countdown(ms) {

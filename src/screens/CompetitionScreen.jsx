@@ -14,7 +14,7 @@ import {
   startCompetitionRound,
 } from '../api/competitions';
 import { formatDuration } from '../challenge/score';
-import { competitionShareText, countdown, lagosTime, needsText, plural, STATUS_LABELS } from '../competition/competitionFormat';
+import { competitionShareText, countdown, localTime, needsText, plural, STATUS_LABELS, winnersText } from '../competition/competitionFormat';
 import { fmt } from '../ui/look';
 
 /** The server calls the competition page makes. Tests pass fakes. */
@@ -248,7 +248,16 @@ function Details({ competition: c, auth, inviteGroup, error, busy, from, onChoos
           )}
         </p>
         <h1 className="title competition-head__name">{c.name}</h1>
-        {c.prize && <p className="competition-head__prize">🎁 {c.prize}</p>}
+        {c.prize && (
+          <div className="competition-head__prize" aria-label="Prize">
+            <p>🎁 {c.prize}</p>
+            {(c.prizeWinners || c.prizeContact) && (
+              <p className="sponsored-prize__how">
+                {[winnersText(c.prizeWinners), c.prizeContact].filter(Boolean).join(' · ')}
+              </p>
+            )}
+          </div>
+        )}
         {c.sponsor && (
           <p className="competition-head__sponsor">
             {c.sponsor.logoUrl && <img src={c.sponsor.logoUrl} alt="" width="32" height="32" loading="lazy" />}
@@ -256,7 +265,7 @@ function Details({ competition: c, auth, inviteGroup, error, busy, from, onChoos
           </p>
         )}
         <p className="competition-head__when">
-          {lagosTime(c.startsAt)} to {lagosTime(c.endsAt)} (Nigeria time)
+          {localTime(c.startsAt)} to {localTime(c.endsAt)} <small>(your time)</small>
         </p>
         <p className="competition-head__rules">
           {plural(c.puzzles, 'puzzle')}, {c.seconds} seconds each, one go. Each group&apos;s top {c.topN} scores count; a group needs{' '}
@@ -404,7 +413,7 @@ function MyPanel({ competition: c, auth, inviteGroup, myRow, error, busy, from, 
         </button>
       )}
       {me.group && !me.locked && c.status === 'scheduled' && (
-        <p className="competition-me__hint">You&apos;re in! Come back at {lagosTime(c.startsAt)} to play.</p>
+        <p className="competition-me__hint">You&apos;re in! Come back at {localTime(c.startsAt)} to play.</p>
       )}
       {me.group && !me.locked && !p && c.status === 'live' && (
         <p className="competition-me__hint">Your group locks when you start. Every puzzle has its own clock; reading the answers between puzzles doesn&apos;t count.</p>

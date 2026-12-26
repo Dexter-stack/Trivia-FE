@@ -14,6 +14,10 @@
       "destination": "/api/competition?code=:code"
     },
     {
+      "source": "/sponsored/:code",
+      "destination": "/api/sponsored?code=:code"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }

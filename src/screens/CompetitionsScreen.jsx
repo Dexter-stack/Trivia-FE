@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { fetchCompetitions } from '../api/competitions';
-import { lagosTime, plural, STATUS_LABELS, TYPE_LABELS } from '../competition/competitionFormat';
+import { localTime, plural, STATUS_LABELS, TYPE_LABELS } from '../competition/competitionFormat';
 
 /** /competitions: live, then upcoming, then recently ended team competitions. */
 export default function CompetitionsScreen({ load = fetchCompetitions }) {
@@ -49,7 +49,7 @@ export default function CompetitionsScreen({ load = fetchCompetitions }) {
               </span>
               <span className="competition-card__name">{c.name}</span>
               <span className="competition-card__meta">
-                {c.status === 'scheduled' ? `Starts ${lagosTime(c.startsAt)}` : c.status === 'live' ? `Ends ${lagosTime(c.endsAt)}` : lagosTime(c.endsAt)}
+                {c.status === 'scheduled' ? `Starts ${localTime(c.startsAt)}` : c.status === 'live' ? `Ends ${localTime(c.endsAt)}` : localTime(c.endsAt)}
                 {' · '}
                 {plural(c.players, 'player')}
               </span>

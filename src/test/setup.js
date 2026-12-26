@@ -39,6 +39,12 @@ vi.mock('../competition/CompetitionLine', async (importOriginal) => {
   return { ...real, fetchCompetitionLine: vi.fn(() => Promise.reject(new Error('No network in tests'))) };
 });
 
+// Home's sponsored game card: off the network too.
+vi.mock('../sponsored/SponsoredLine', async (importOriginal) => {
+  const real = await importOriginal();
+  return { ...real, fetchSponsoredLine: vi.fn(() => Promise.reject(new Error('No network in tests'))) };
+});
+
 // Home's weekly rank card loads GET /api/leaderboards/weekly: off the network
 // too (the card stays hidden). Its own tests pass a loader.
 vi.mock('../home/WeeklyRankCard', async (importOriginal) => {
