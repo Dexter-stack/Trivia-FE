@@ -2,18 +2,19 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { fetchSponsoredGames } from '../api/sponsored';
 import { localTime, plural, STATUS_LABELS } from '../competition/competitionFormat';
+import SponsoredBy from '../sponsored/SponsoredBy';
 
 /** When a game runs, in the player's own time. A live game may have no start time (an admin starts it). */
-export function whenText(g) {
+export function whenText(g, now = Date.now()) {
   if (g.isLive) {
-    if (g.status === 'scheduled') return g.startsAt != null ? `Live game · starts ${localTime(g.startsAt)}` : 'Live game · starting soon';
+    // No time, or its time has passed with nobody started yet: it waits for an admin.
+    if (g.status === 'scheduled') return g.startsAt != null && g.startsAt > now ? `Live game · starts ${localTime(g.startsAt)}` : 'Live game · starting soon';
     if (g.status === 'live') return 'Live game · playing now';
     return g.endsAt != null ? `Live game · ${localTime(g.endsAt)}` : 'Live game';
   }
   if (g.status === 'scheduled') return `Starts ${localTime(g.startsAt)}`;
   return g.status === 'live' ? `Ends ${localTime(g.endsAt)}` : localTime(g.endsAt);
 }
-import SponsoredBy from '../sponsored/SponsoredBy';
 
 /** /sponsored: public sponsored games, live first, then upcoming, then recently ended. */
 export default function SponsoredGamesScreen({ load = fetchSponsoredGames }) {
