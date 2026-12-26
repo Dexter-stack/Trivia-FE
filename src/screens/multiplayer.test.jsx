@@ -1167,3 +1167,42 @@ describe('feel good', () => {
     expect(document.querySelector('.near-miss')).toBeNull();
   });
 });
+
+describe('live sponsored game room', () => {
+  const sponsored = {
+    code: 'ACME234567',
+    title: 'Acme Live Quiz',
+    message: null,
+    status: 'scheduled',
+    starts_at: null,
+    start_missed: false,
+    brand: { name: 'Acme Data', logo_url: null, colour: '#123ABC', has_website: false },
+    prize: null,
+    url: 'https://play.example.com/sponsored/ACME234567',
+  };
+
+  it('shows players the sponsored lobby, with no PIN, invite or Start', async () => {
+    signIn({ id: 1, name: 'Ann' });
+    mockRoom(serverRoom({ sponsored, host_id: 99 }));
+    renderApp('/room/ABC234');
+
+    expect(await screen.findByRole('heading', { name: 'Acme Live Quiz' })).toBeInTheDocument();
+    expect(screen.getByText('The game starts when the host starts it. Stay on this page.')).toBeInTheDocument();
+    expect(screen.queryByText(/Join with room code|Copy invite link/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Start/ })).not.toBeInTheDocument();
+  });
+
+  it('lets any admin run it from the host view, not just the one who scheduled it', async () => {
+    const user = userEvent.setup();
+    const otherAdmin = { id: 5, name: 'Remi', is_admin: true };
+    signIn(otherAdmin);
+    // Not the room's host_id, but the server says this admin hosts it.
+    roomsApi.fetchRoomState.mockResolvedValue(snapshot(serverRoom({ sponsored, host_id: 99 }), { meId: 5, me: { is_host: true } }));
+    roomsApi.startRoom.mockResolvedValue(toRoom(serverRoom({ status: 'playing', host_id: 99 })));
+    renderApp('/room/ABC234');
+
+    await user.click(await screen.findByRole('button', { name: 'Start now' }));
+    expect(roomsApi.startRoom).toHaveBeenCalledWith('ABC234');
+    expect(roomsApi.joinRoom).not.toHaveBeenCalled();
+  });
+});

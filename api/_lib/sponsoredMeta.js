@@ -36,8 +36,11 @@ export async function loadSponsored(code, { apiUrl, fetchImpl = fetch, timeoutMs
 function standing(g) {
   if (g.status === 'cancelled') return 'This game was cancelled.';
   if (g.status === 'ended') return g.board?.[0] ? `${g.board[0].name} topped the board.` : 'The results are in.';
-  if (g.status === 'scheduled') return `Starts ${lagosTime(Date.parse(g.starts_at))} (Nigeria time).`;
-  return 'Live now!';
+  if (g.status === 'scheduled') {
+    if (!g.starts_at) return 'Live game: starting soon.';
+    return `${g.type === 'live' ? 'Live game: starts' : 'Starts'} ${lagosTime(Date.parse(g.starts_at))} (Nigeria time).`;
+  }
+  return g.type === 'live' ? 'Being played live right now.' : 'Live now!';
 }
 
 /** Title, description and links for a game's preview. */
@@ -46,7 +49,7 @@ export function sponsoredMeta(g, origin) {
   const prize = g.prize ? ` Prize: ${g.prize}.` : '';
   return {
     title: `${g.title}${by}`,
-    description: `${standing(g)} ${g.puzzles} picture puzzles, ${g.seconds} seconds each, one go.${prize} Free to play on Rebus Puzzle Game.`,
+    description: `${standing(g)} ${g.puzzles} picture puzzles, ${g.seconds} seconds each, ${g.type === 'live' ? 'everyone together' : 'one go'}.${prize} Free to play on Rebus Puzzle Game.`,
     url: `${origin}/sponsored/${g.code}`,
     image: `${origin}/api/og?sponsored=${encodeURIComponent(g.code)}`,
     imageAlt: `${g.title}${by}. ${standing(g)}`,

@@ -50,7 +50,9 @@ export function roomReducer(state, action) {
       return state.room ? { ...state, syncError: action.message } : { ...state, phase: 'error', error: action.message };
 
     case 'ROOM_LOADED': {
-      const { room, now = Date.now() } = action;
+      const { now = Date.now() } = action;
+      // The room from /start or /join has no sponsored details: keep the ones from /state.
+      const room = !action.room.sponsored && state.room?.sponsored ? { ...action.room, sponsored: state.room.sponsored } : action.room;
       // Never step back to an older round than one we already got by event.
       const stale = state.round && room.currentRound && room.currentRound.number < state.round.number;
       const round = stale ? state.round : room.currentRound ?? state.round;
@@ -199,7 +201,7 @@ export function roomReducer(state, action) {
 
     case 'ROOM_CLOSED':
       if (!state.room) return state;
-      return { ...withRoom(state, { status: 'finished' }), phase: 'closed', intermission: null };
+      return { ...withRoom(state, { status: 'finished' }), phase: 'closed', closedReason: action.reason ?? 'host_left', intermission: null };
 
     case 'MATCH_ENDED':
       if (!state.room) return state;

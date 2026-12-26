@@ -370,7 +370,7 @@ function Logo({ api, competition, onChange, onError }) {
   };
   return (
     <div className="field admin-comp-logo">
-      <span>Sponsor logo (PNG, JPG or WebP, up to 2 MB; resized to 512 px)</span>
+      <span>Sponsor logo (PNG, JPG or WebP, up to 6 MB; resized to 512 px)</span>
       {competition.sponsor_logo_url && <img src={competition.sponsor_logo_url} alt="Sponsor logo" width="48" height="48" />}
       <input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => upload(e.target.files?.[0])} aria-label="Sponsor logo" />
       {competition.sponsor_logo_url && (

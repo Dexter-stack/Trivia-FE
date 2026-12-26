@@ -28,6 +28,7 @@ export default function RaceRound({
   onScore,
   onLeave,
   solvedEarlier = null,
+  strip = null, // a sponsored game's "Sponsored by" line, under the timer
   fever = null, // this player's fast-solve run coming into the round
 }) {
   const check = useMemo(() => {
@@ -78,6 +79,7 @@ export default function RaceRound({
         }
       />
       <TimeBar round={round} />
+      {strip}
       <BossBanner round={round} />
       <div className="chips-row chips-row--fever">
         <FeverBadge fever={fever} />

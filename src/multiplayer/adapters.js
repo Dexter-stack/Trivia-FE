@@ -6,6 +6,7 @@
 // EVENT_ADAPTERS below documents what the client expects for each event.
 
 import { toXpList, toXpProfile, toFever } from '../xp/xp';
+import { toRoomSponsored } from '../api/sponsored';
 
 const MODES = { target_word: 'word', complete_sentence: 'sentence' };
 const unwrap = (x) => (x && typeof x === 'object' && 'data' in x ? x.data : x);
@@ -74,6 +75,8 @@ export function toRoom(room, receivedAt = Date.now()) {
     isRanked: r.is_ranked !== false,
     players: (unwrap(r.players) ?? []).map(toPlayer),
     currentRound: r.current_round ? toRound(r.current_round, receivedAt) : null,
+    // A live sponsored game (only in /state): its title, brand, start time and page.
+    sponsored: r.sponsored ? toRoomSponsored(r.sponsored) : null,
   };
 }
 
@@ -112,6 +115,7 @@ export function toAnswer(answer, roundNumber) {
 export function toRoomState(body, receivedAt = Date.now()) {
   const s = unwrap(body);
   const room = toRoom({ ...s.room, players: s.players ?? [] }, receivedAt);
+  if (room.sponsored && s.server_time) room.sponsored.clockOffset = Date.parse(s.server_time) - receivedAt;
   const round = s.round ? toRound(s.round, receivedAt) : null;
   room.currentRound = round;
 

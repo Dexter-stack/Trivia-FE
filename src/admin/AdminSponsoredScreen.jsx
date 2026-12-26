@@ -9,6 +9,7 @@ import { formatDuration } from '../challenge/score';
 import { STATUS_LABELS } from '../competition/competitionFormat';
 
 const EMPTY = {
+  type: 'open_window',
   brand_id: '',
   title: '',
   message: '',
@@ -24,6 +25,7 @@ const EMPTY = {
 };
 
 const fromGame = (g) => ({
+  type: g.type ?? 'open_window',
   brand_id: String(g.brand?.id ?? ''),
   title: g.title,
   message: g.message ?? '',
@@ -43,6 +45,9 @@ const first = (e) => (Array.isArray(e) ? e[0] : e);
 
 /**
  * Admin: make or edit a sponsored game (/admin/sponsored/new or /:id).
+ * Open window (play once between the start and the end) or Live (everyone
+ * together in a room; the start time is optional, and an admin can start
+ * it now or from the host view).
  * Before the start everything can change; once it starts only the title,
  * message and rules text (puzzles, timing, limit, visibility, brand and the
  * prize are locked). Schedule, reshuffle, duplicate, cancel (with a
@@ -63,6 +68,7 @@ export default function AdminSponsoredScreen({ api = adminApi }) {
   const [saved, setSaved] = useState(null);
   const [busy, setBusy] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [startingNow, setStartingNow] = useState(false);
   const [reason, setReason] = useState('');
 
   useEffect(() => {
@@ -97,6 +103,8 @@ export default function AdminSponsoredScreen({ api = adminApi }) {
   }, [load]);
 
   const locked = game?.locked ?? false;
+  const live = form.type === 'live';
+  const scheduled = game?.status === 'scheduled';
   const over = ['ended', 'cancelled'].includes(game?.status);
   const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
@@ -128,14 +136,15 @@ export default function AdminSponsoredScreen({ api = adminApi }) {
       : {
           ...text,
           brand_id: Number(form.brand_id),
-          type: 'open_window',
+          type: form.type,
           puzzle_source: form.puzzle_source,
           category: form.puzzle_source === 'category' ? form.category || null : null,
           puzzles: form.puzzle_source === 'picked' ? picked.length : Number(form.puzzles),
           ...(form.puzzle_source === 'picked' ? { puzzle_ids: picked.map((p) => p.id) } : {}),
           seconds: Number(form.seconds),
-          starts_at: form.starts_at,
-          ends_at: form.ends_at,
+          // Live: the start time is optional (empty: an admin starts it) and there's no end.
+          starts_at: form.starts_at || null,
+          ...(live ? {} : { ends_at: form.ends_at || null }),
           player_limit: form.player_limit === '' ? null : Number(form.player_limit),
           visibility: form.visibility,
           ...prizeBody(prize),
@@ -169,7 +178,19 @@ export default function AdminSponsoredScreen({ api = adminApi }) {
           <p>
             <span className={`pill pill--${game.status}`}>{STATUS_LABELS[game.status]}</span> <b>{game.code}</b> · {game.players} playing ·{' '}
             {game.visibility === 'invite' ? 'invite link only' : 'public'}
+            {game.type === 'live' && ' · live game'}
           </p>
+          {game.type === 'live' && scheduled && !game.started_at && (
+            <p className="admin-muted">
+              {game.room_players ?? 0} of {game.seats} in the lobby.{' '}
+              {game.start_missed
+                ? "Nobody had joined at the start time, so it's waiting for you: start it when you're ready, or set a new time."
+                : game.starts_at
+                  ? 'It starts by itself at its time, or start it now.'
+                  : 'No start time: start it when you\'re ready.'}
+            </p>
+          )}
+          {game.started_at && game.type === 'live' && <p className="admin-muted">Started {new Date(game.started_at).toLocaleString()}.</p>}
           {game.cancelled_reason && <p>Cancelled: {game.cancelled_reason}</p>}
           {locked && !over && <p className="admin-muted">It has started: puzzles, timing, the player limit, the brand and the prize are locked. You can still change the title, message and rules text.</p>}
           <div className="btn-row admin-comp-actions">
@@ -177,6 +198,16 @@ export default function AdminSponsoredScreen({ api = adminApi }) {
               <button type="button" className="btn btn--green btn--small" disabled={busy} onClick={() => run(() => api.scheduleSponsoredGame(game.id), 'Scheduled: players can see the countdown.')}>
                 Schedule
               </button>
+            )}
+            {game.type === 'live' && scheduled && !game.started_at && (
+              <button type="button" className="btn btn--green btn--small" disabled={busy || !game.room_players} onClick={() => setStartingNow(true)}>
+                Start now
+              </button>
+            )}
+            {game.type === 'live' && game.room_code && (game.status === 'scheduled' || game.status === 'live') && (
+              <Link className="btn btn--small" to={`/room/${game.room_code}`}>
+                Open host view
+              </Link>
             )}
             {!locked && game.puzzle_source === 'category' && (
               <button type="button" className="btn btn--small" disabled={busy} onClick={() => run(() => api.reshuffleSponsoredGame(game.id), 'New puzzles dealt.')}>
@@ -230,11 +261,14 @@ export default function AdminSponsoredScreen({ api = adminApi }) {
           <fieldset className="admin-radio" disabled={locked}>
             <legend>Type</legend>
             <label className="admin-check">
-              <input type="radio" checked readOnly /> Open window: play once, any time between the start and the end
+              <input type="radio" name="type" checked={!live} disabled={Boolean(game) && game.status !== 'draft'} onChange={() => setForm((f) => ({ ...f, type: 'open_window' }))} /> Open window: play once, any time
+              between the start and the end
             </label>
-            <label className="admin-check is-retired">
-              <input type="radio" disabled /> Live: everyone starts together (coming later, up to {meta.room_max_players} players)
+            <label className="admin-check">
+              <input type="radio" name="type" checked={live} disabled={Boolean(game) && game.status !== 'draft'} onChange={() => setForm((f) => ({ ...f, type: 'live' }))} /> Live: everyone starts together (up to{' '}
+              {meta.room_max_players} players)
             </label>
+            {errors.type && <small className="form-error">{first(errors.type)}</small>}
           </fieldset>
 
           <fieldset className="admin-radio" disabled={locked}>
@@ -278,16 +312,35 @@ export default function AdminSponsoredScreen({ api = adminApi }) {
               </select>
             </Field>
             <Field label="Player limit (optional)" error={errors.player_limit}>
-              <input type="number" min={1} value={form.player_limit} onChange={set('player_limit')} placeholder="No limit" disabled={locked} />
+              <input
+                type="number"
+                min={1}
+                max={live ? meta.room_max_players : undefined}
+                value={form.player_limit}
+                onChange={set('player_limit')}
+                placeholder={live ? `Up to ${meta.room_max_players}` : 'No limit'}
+                disabled={locked}
+              />
             </Field>
           </div>
-          <Field label="Starts (Nigeria time)" error={errors.starts_at}>
-            <input type="datetime-local" value={form.starts_at} onChange={set('starts_at')} required disabled={locked} />
+          <Field label={live ? 'Starts (Nigeria time, optional)' : 'Starts (Nigeria time)'} error={errors.starts_at}>
+            <input type="datetime-local" value={form.starts_at} onChange={set('starts_at')} required={!live} disabled={locked} />
           </Field>
-          <Field label="Ends (Nigeria time)" error={errors.ends_at}>
-            <input type="datetime-local" value={form.ends_at} onChange={set('ends_at')} required disabled={locked} />
-          </Field>
-          <p className="admin-muted">Players see these times in their own time zone.</p>
+          {live && form.starts_at && !locked && (
+            <button type="button" className="link-btn admin-clear-time" onClick={() => setForm((f) => ({ ...f, starts_at: '' }))}>
+              Clear the start time
+            </button>
+          )}
+          {!live && (
+            <Field label="Ends (Nigeria time)" error={errors.ends_at}>
+              <input type="datetime-local" value={form.ends_at} onChange={set('ends_at')} required disabled={locked} />
+            </Field>
+          )}
+          <p className="admin-muted">
+            {live
+              ? 'Leave the start empty to start it yourself. With a time, it starts by itself then (you can still start it earlier). It ends after its last round.'
+              : 'Players see these times in their own time zone.'}
+          </p>
 
           <fieldset className="admin-radio" disabled={locked}>
             <legend>Who can play</legend>
@@ -323,6 +376,19 @@ export default function AdminSponsoredScreen({ api = adminApi }) {
       )}
 
       {game && game.status !== 'draft' && <Report api={api} game={game} />}
+
+      <ConfirmSheet
+        open={startingNow}
+        title="Start the game now?"
+        message={`${game?.room_players ?? 0} ${game?.room_players === 1 ? 'player is' : 'players are'} in the lobby. Everyone plays straight away; nobody else can join once it starts.`}
+        confirmLabel="Start now"
+        busy={busy}
+        onClose={() => setStartingNow(false)}
+        onConfirm={async () => {
+          const r = await run(() => api.startSponsoredGame(game.id), 'Started: the first round is on.');
+          if (r) setStartingNow(false);
+        }}
+      />
 
       <ConfirmSheet
         open={cancelling}

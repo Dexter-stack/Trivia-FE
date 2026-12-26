@@ -16,6 +16,12 @@ import NearMiss, { solutionTiles } from '../game/NearMiss';
 import { withColors } from '../ui/look';
 import { useRoomSounds } from '../sound/useRoomSounds';
 import { howTo } from '../howto/howtoStore';
+import SponsoredLobby from '../sponsored/SponsoredLobby';
+import SponsoredBy from '../sponsored/SponsoredBy';
+import SharePanel from '../components/SharePanel';
+import { sponsoredShareText } from '../sponsored/sponsoredFormat';
+
+const SPONSORED_REFRESH_MS = 30_000;
 
 export default function RoomScreen() {
   const code = useParams().code.toUpperCase();
@@ -28,8 +34,11 @@ export default function RoomScreen() {
   const [leaving, setLeaving] = useState(false);
   const { phase, room, round } = state;
   const myScore = room?.players.find((p) => p.id === meId)?.score ?? 0;
+  // A live sponsored game: run by the admins, joined from its page.
+  const sponsored = room?.sponsored ?? null;
   // The host can change hands in the lobby (HostChanged), so this follows room.hostId.
-  const isHost = Boolean(room) && room.hostId === meId;
+  // A sponsored game's room is run by any admin (the server says so in /state).
+  const isHost = Boolean(room) && (room.hostId === meId || (Boolean(sponsored) && Boolean(state.viewer?.isHost)));
   const isPlaying = Boolean(room) && room.players.some((p) => p.id === meId);
   // A host who doesn't play (admins by default) gets the big-screen views.
   const hostOnly = isHost && !isPlaying;
@@ -66,6 +75,13 @@ export default function RoomScreen() {
     if (fresh) setXp(fresh);
   }, [myXp, state.myXp, setXp]);
 
+  // A sponsored lobby picks up a changed start time (or "waiting for the host") from /state.
+  useEffect(() => {
+    if (phase !== 'lobby' || !sponsored) return undefined;
+    const timer = setInterval(retry, SPONSORED_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [phase, sponsored, retry]);
+
   const onScore = useCallback((score) => setMyScore(meId, score), [meId, setMyScore]);
 
   // Near-miss: when a round ends on screen and this player didn't solve it, the
@@ -84,6 +100,12 @@ export default function RoomScreen() {
   const onLeave = async () => {
     if (leaving) return;
     const inLobby = room.status === 'lobby';
+    // A sponsored game's admin just goes back: the game never depends on them being here.
+    if (sponsored && hostOnly) {
+      navigate(`/sponsored/${sponsored.code}`);
+      return;
+    }
+    if (sponsored && inLobby && !window.confirm('Leave the lobby? You can join again until the game starts.')) return;
     // A watching host mid-match has nothing to leave: the match runs on its
     // timers, and Home offers to reopen it.
     if (hostOnly && !inLobby) {
@@ -91,7 +113,7 @@ export default function RoomScreen() {
       return;
     }
     // In the lobby, the host leaving hands the room to a member (or closes it).
-    if (isHost && inLobby) {
+    if (isHost && inLobby && !sponsored) {
       if (!window.confirm('Leave this room? Hosting passes to another signed-in player, or the room closes if there is none.')) return;
     } else if (!inLobby && !window.confirm('Leave the match? You keep your score but stop playing.')) {
       return;
@@ -103,7 +125,7 @@ export default function RoomScreen() {
     } catch {
       // Leaving is best effort: the server also handles players who just vanish.
     }
-    navigate('/');
+    navigate(sponsored ? `/sponsored/${sponsored.code}` : '/');
   };
 
   if (phase === 'loading') {
@@ -134,6 +156,21 @@ export default function RoomScreen() {
     );
   }
 
+  if (phase === 'closed' && sponsored) {
+    return (
+      <main className="app">
+        <p className="brand">[ REBUS PUZZLE GAME ]</p>
+        <div className="card form" role="alert">
+          <h2>This game was cancelled</h2>
+          <p className="form__lead">Sorry: {sponsored.title} won&apos;t go ahead.</p>
+          <Link className="btn btn--green btn--block" to={`/sponsored/${sponsored.code}`}>
+            See the details
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
   if (phase === 'closed') {
     return (
       <main className="app">
@@ -149,6 +186,9 @@ export default function RoomScreen() {
     );
   }
 
+  const strip = sponsored ? <SponsoredBy brand={sponsored.brand} size="strip" /> : null;
+  const meRow = sponsored ? room.players.find((p) => p.id === meId) : null;
+
   const live = phase !== 'finished' && (
     <ConnectionBanner status={connection} syncError={state.syncError} onRetry={retry} />
   );
@@ -156,13 +196,16 @@ export default function RoomScreen() {
   return (
     <main
       className={`app${phase === 'round' || phase === 'lobby' ? ' app--game' : ''}${
-        hostOnly ? (phase === 'lobby' ? ' app--stage' : ' app--host') : ''
+        hostOnly ? (phase === 'lobby' ? (sponsored ? '' : ' app--stage') : ' app--host') : ''
       }`}
     >
       {live}
 
-      {phase === 'lobby' && hostOnly && <HostLobby room={room} onStart={start} onLeave={onLeave} />}
-      {phase === 'lobby' && !hostOnly && (
+      {phase === 'lobby' && sponsored && (
+        <SponsoredLobby room={room} meId={meId} online={state.online} isHost={isHost} onStart={start} onLeave={onLeave} />
+      )}
+      {phase === 'lobby' && !sponsored && hostOnly && <HostLobby room={room} onStart={start} onLeave={onLeave} />}
+      {phase === 'lobby' && !sponsored && !hostOnly && (
         <Lobby
           room={room}
           meId={meId}
@@ -180,6 +223,7 @@ export default function RoomScreen() {
           players={room.players}
           solvedBy={state.solvedBy}
           onLeave={onLeave}
+          strip={strip}
         />
       )}
 
@@ -195,6 +239,7 @@ export default function RoomScreen() {
           onLeave={onLeave}
           solvedEarlier={state.me?.round === round.number && state.me.solved ? { points: state.me.points } : null}
           fever={feverOf(state, meId)}
+          strip={strip}
         />
       )}
 
@@ -208,6 +253,7 @@ export default function RoomScreen() {
         />
       )}
 
+      {phase === 'between' && strip}
       {phase === 'between' && (
         <RoundResults
           intermission={state.intermission}
@@ -232,7 +278,26 @@ export default function RoomScreen() {
           canHost={canHost}
           guestFrom={user?.is_guest ? `/room/${code}` : null}
           xp={state.xp?.scope === 'match' ? myXp : null}
-        />
+          sponsored={Boolean(sponsored)}
+        >
+          {sponsored && (
+            <section className="card sponsored-card" aria-label="Sponsored game">
+              <SponsoredBy brand={sponsored.brand} />
+              <p className="sponsored-card__title">{sponsored.title}</p>
+              <Link className="btn btn--green btn--block" to={`/sponsored/${sponsored.code}`}>
+                See the final board
+              </Link>
+              {meRow && (
+                <SharePanel
+                  text={sponsoredShareText({ title: sponsored.title, brand: sponsored.brand?.name, solved: null, puzzles: room.roundsTotal, url: sponsored.url, ended: true, points: meRow.score })}
+                  label="Share"
+                  kind="sponsored"
+                  code={sponsored.code}
+                />
+              )}
+            </section>
+          )}
+        </Results>
       )}
     </main>
   );

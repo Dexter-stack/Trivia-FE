@@ -35,7 +35,7 @@
 //   POST  /api/admin/brands/{id}/logo (multipart logo) · DELETE …/logo
 //   GET   /api/admin/sponsored                           -> { data: [row], meta: {categories, seconds, …} }
 //   POST  /api/admin/sponsored {…} · GET|PATCH /api/admin/sponsored/{id}
-//   POST  /api/admin/sponsored/{id}/duplicate | /reshuffle | /schedule | /cancel {reason}
+//   POST  /api/admin/sponsored/{id}/duplicate | /reshuffle | /schedule | /start (live) | /cancel {reason}
 //   GET   /api/admin/sponsored/{id}/report               -> { data: report }
 //   GET   /api/admin/sponsored/{id}/export               -> text/csv
 // Prize fields (competitions and sponsored games): has_prize, prize, prize_winners, prize_contact.
@@ -176,6 +176,8 @@ const sponsoredAction = (action) => async (gid, body) =>
 export const duplicateSponsoredGame = sponsoredAction('duplicate');
 export const reshuffleSponsoredGame = sponsoredAction('reshuffle');
 export const scheduleSponsoredGame = sponsoredAction('schedule');
+/** Live: start it now (players in the lobby play straight away). */
+export const startSponsoredGame = sponsoredAction('start');
 export const cancelSponsoredGame = async (gid, reason) => sponsoredAction('cancel')(gid, { reason });
 export const fetchSponsoredReport = async (gid) => data(await apiRequest(`/api/admin/sponsored/${id(gid)}/report`));
 export const downloadSponsoredCsv = (gid, code) => downloadCsv(`/api/admin/sponsored/${id(gid)}/export`, `sponsored-${code}.csv`);
@@ -253,6 +255,7 @@ export const adminApi = {
   duplicateSponsoredGame,
   reshuffleSponsoredGame,
   scheduleSponsoredGame,
+  startSponsoredGame,
   cancelSponsoredGame,
   sponsoredReport: fetchSponsoredReport,
   downloadSponsoredCsv,

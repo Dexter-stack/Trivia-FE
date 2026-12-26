@@ -14,7 +14,7 @@ const noop = () => {};
  * projector), the countdown, who has solved it and the live scoreboard.
  * The host doesn't play, so there is no answer bar and no Check button.
  */
-export default function HostRound({ round, roundsTotal, players, solvedBy, onLeave }) {
+export default function HostRound({ round, roundsTotal, players, solvedBy, onLeave, strip = null }) {
   const tiles = useMemo(() => withColors(round.tiles), [round.tiles]);
   const solved = solvedBy.length;
 
@@ -36,6 +36,7 @@ export default function HostRound({ round, roundsTotal, players, solvedBy, onLea
         right={<span className="pill pill--teal">Host</span>}
       />
       <TimeBar round={round} />
+      {strip}
       <BossBanner round={round} />
       <RoundMeta round={round} />
 
