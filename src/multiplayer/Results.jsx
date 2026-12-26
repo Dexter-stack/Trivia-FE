@@ -34,6 +34,8 @@ export default function Results({
   canHost = false,
   guestFrom = null,
   xp = null, // this player's XP entry for the whole game
+  sponsored = false, // a live sponsored game: no friendly label, challenge link or Play Again
+  children = null, // shown under the player's stars (a sponsored game's brand and share)
 }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -83,7 +85,7 @@ export default function Results({
         </p>
         <h2 className="title results__headline">{headline}</h2>
         {roundsTotal && <p className="subtitle">{roundsTotal} {roundsTotal === 1 ? 'round' : 'rounds'} complete</p>}
-        {room && <FriendlyBadge room={room} className="friendly-badge--center" />}
+        {room && !sponsored && <FriendlyBadge room={room} className="friendly-badge--center" />}
         <div className="podium podium--reveal">
           <PodiumSpot player={second} place={2} />
           <PodiumSpot player={first} place={1} />
@@ -105,7 +107,9 @@ export default function Results({
       {xp?.eligible && <XpCard entry={xp} scope="game" />}
 
       {/* Players (not a watching host): send these puzzles to friends. */}
-      {me && room?.code && <ChallengeButton source={{ roomCode: room.code }} />}
+      {children}
+
+      {me && room?.code && !sponsored && <ChallengeButton source={{ roomCode: room.code }} />}
 
       {ranked.length > 3 && (
         <ol className="rest-list" aria-label="Leaderboard">
@@ -135,7 +139,7 @@ export default function Results({
           {error}
         </p>
       )}
-      {canHost && (
+      {canHost && !sponsored && (
         <button type="button" className="btn btn--green btn--big btn--block" onClick={playAgain} disabled={busy}>
           {busy ? 'Creating room…' : 'Play Again'}
         </button>

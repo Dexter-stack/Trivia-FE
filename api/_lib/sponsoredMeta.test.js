@@ -42,6 +42,8 @@ describe('sponsored game share preview', () => {
     expect(sponsoredMeta(game({ prize: '₦5,000 airtime' }), origin).description).toContain('Prize: ₦5,000 airtime.');
     expect(sponsoredMeta(game({ status: 'scheduled' }), origin).description).toMatch(/^Starts Sun 10 Jan, 6:00 pm \(Nigeria time\)\./);
     expect(sponsoredMeta(game({ status: 'ended', board: [{ name: 'Ada' }] }), origin).description).toMatch(/^Ada topped the board\./);
+    expect(sponsoredMeta(game({ type: 'live', status: 'scheduled', starts_at: null }), origin).description).toMatch(/^Live game: starting soon\. .* everyone together\./);
+    expect(sponsoredMeta(game({ type: 'live', status: 'scheduled' }), origin).description).toMatch(/^Live game: starts Sun 10 Jan, 6:00 pm \(Nigeria time\)\./);
   });
 
   it('loads the game from the API, and gives up quietly', async () => {

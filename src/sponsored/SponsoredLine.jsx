@@ -13,14 +13,25 @@ export async function fetchSponsoredLine() {
     code: g.code,
     title: g.title,
     status: g.status,
-    startsAt: Date.parse(g.starts_at),
+    isLive: g.type === 'live',
+    startsAt: g.starts_at ? Date.parse(g.starts_at) : null,
     brand: g.brand ? { name: g.brand.name, logoUrl: g.brand.logo_url ?? null, colour: HEX.test(g.brand.colour ?? '') ? g.brand.colour : null } : null,
     prize: g.prize ?? null,
   }));
-  return list.find((g) => g.status === 'live') ?? list.find((g) => g.status === 'scheduled' && g.startsAt - now < SOON_MS) ?? null;
+  const soon = (g) => g.status === 'scheduled' && (g.startsAt == null ? g.isLive : g.startsAt - now < SOON_MS);
+  // A live game already being played can't be joined: not on Home.
+  return list.find((g) => g.status === 'live' && !g.isLive) ?? list.find(soon) ?? null;
 }
 
-/** Home: one slim card while a public sponsored game is live or starts within a day. */
+const shortTime = (ms) => new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).format(ms);
+
+/** What the card's button says: a live game is joined before it starts. */
+function goText(game) {
+  if (game.status === 'live') return 'Play';
+  return game.isLive ? 'Join' : 'Soon';
+}
+
+/** Home: one slim card while a public sponsored game is live or starts within a day (a live game without a time: until it starts). */
 export default function SponsoredLine({ load = fetchSponsoredLine }) {
   const [game, setGame] = useState(null);
 
@@ -42,10 +53,11 @@ export default function SponsoredLine({ load = fetchSponsoredLine }) {
         <b>{game.title}</b>
         <small>
           {game.brand ? `Sponsored by ${game.brand.name}` : ''}
+          {game.isLive && game.status === 'scheduled' ? ` · Live ${game.startsAt != null ? shortTime(game.startsAt) : 'soon'}` : ''}
           {game.prize ? ` · 🎁 ${game.prize}` : ''}
         </small>
       </span>
-      <span className="home-sponsored__go">{game.status === 'live' ? 'Play' : 'Soon'} →</span>
+      <span className="home-sponsored__go">{goText(game)} →</span>
     </Link>
   );
 }

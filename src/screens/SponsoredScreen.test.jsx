@@ -223,3 +223,89 @@ describe('sponsored client', () => {
     expect(localTime(NaN)).toBe('');
   });
 });
+
+describe('live sponsored game page', () => {
+  const live = (over = {}) => g({ type: 'live', status: 'scheduled', ends_at: null, ...over });
+
+  function renderLive(api) {
+    return render(
+      <MemoryRouter initialEntries={['/sponsored/ACME234567']}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/sponsored/:code" element={<SponsoredScreen api={{ opened: vi.fn(), ...api }} />} />
+            <Route path="/room/:code" element={<p>The room</p>} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+  }
+
+  it('tells players the exact start time, then joins the lobby and opens the room', async () => {
+    signIn();
+    const user = userEvent.setup();
+    const startsAt = new Date(Date.now() + 2 * HOUR).toISOString();
+    const api = {
+      load: vi.fn().mockResolvedValue(live({ starts_at: startsAt, me: meEntry() })),
+      join: vi.fn().mockResolvedValue(live({ starts_at: startsAt, me: meEntry({ joined: true, room_code: 'ROOM42' }) })),
+    };
+    renderLive(api);
+
+    expect(await screen.findByText(`The game starts at ${localTime(Date.parse(startsAt))} (your time).`)).toBeInTheDocument();
+    expect(screen.getByRole('timer', { name: /^Starts in (1h 5\d|2h 00)m$/ })).toBeInTheDocument();
+    expect(screen.getByText('Live game')).toBeInTheDocument();
+    expect(screen.queryByText(/your time\)$/, { selector: '.competition-head__when' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Join the game' }));
+    expect(api.join).toHaveBeenCalledWith('ACME234567');
+    expect(await screen.findByText('The room')).toBeInTheDocument();
+  });
+
+  it('says the host starts it when there is no start time', async () => {
+    renderLive({ load: vi.fn().mockResolvedValue(live({ starts_at: null })) });
+    expect(await screen.findByText('The game starts when the host starts it. Stay on this page.')).toBeInTheDocument();
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+  });
+
+  it('says it is waiting for the host once the time has passed with nobody in', async () => {
+    renderLive({ load: vi.fn().mockResolvedValue(live({ starts_at: new Date(Date.now() - 60_000).toISOString(), start_missed: true })) });
+    expect(await screen.findByText('Starting any moment: waiting for the host.')).toBeInTheDocument();
+  });
+
+  it('sends joined players to the lobby, admins to the host view, and turns away latecomers', async () => {
+    signIn();
+    const { unmount } = renderLive({ load: vi.fn().mockResolvedValue(live({ me: meEntry({ joined: true, room_code: 'ROOM42' }) })) });
+    expect(await screen.findByRole('link', { name: 'Go to the lobby' })).toHaveAttribute('href', '/room/ROOM42');
+    unmount();
+
+    signIn({ id: 1, name: 'Boss', is_admin: true, is_guest: false });
+    const admin = renderLive({ load: vi.fn().mockResolvedValue(live({ me: meEntry({ is_host: true, room_code: 'ROOM42', counted: false, not_counted: 'admin' }) })) });
+    expect(await screen.findByRole('link', { name: 'Open host view' })).toHaveAttribute('href', '/room/ROOM42');
+    expect(screen.queryByRole('button', { name: 'Join the game' })).not.toBeInTheDocument();
+    admin.unmount();
+
+    signIn();
+    renderLive({ load: vi.fn().mockResolvedValue(live({ status: 'live', started_at: new Date().toISOString(), me: meEntry() })) });
+    expect(await screen.findByText('This game has already started.')).toBeInTheDocument();
+  });
+
+  it('shows no board before a live game starts (everyone would have 0 pts)', async () => {
+    signIn();
+    renderLive({
+      load: vi.fn().mockResolvedValue(
+        live({ me: meEntry({ joined: true, room_code: 'ROOM42' }), board: [{ rank: 1, user_id: 1, name: 'Ada', points: 0, solved: 0, time_ms: 30_000, finished: false }] }),
+      ),
+    });
+    expect(await screen.findByText('Live game')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Top players' })).not.toBeInTheDocument();
+  });
+
+  it('ranks the final board by points', async () => {
+    renderLive({
+      load: vi.fn().mockResolvedValue(
+        live({ status: 'ended', results_final: true, board: [{ rank: 1, user_id: 4, name: 'Tobi', points: 240, solved: 3, time_ms: 40_000, finished: true }] }),
+      ),
+    });
+    const board = within(await screen.findByRole('region', { name: 'Final board' }));
+    expect(board.getByText(/240 pts/)).toBeInTheDocument();
+  });
+});

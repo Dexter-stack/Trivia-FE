@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import SharePanel from '../components/SharePanel';
 import XpCard from '../xp/XpCard';
 import { ChallengeRound, RoundOver } from './ChallengeScreen';
@@ -10,19 +10,23 @@ import {
   endSponsoredRound,
   enterSponsored,
   fetchSponsored,
+  joinSponsored,
   markSponsoredOpened,
   sponsoredVisitUrl,
   startSponsoredRound,
 } from '../api/sponsored';
 import { formatDuration } from '../challenge/score';
 import { countdown, plural, STATUS_LABELS } from '../competition/competitionFormat';
-import { localTime, sponsoredShareText, winnersText } from '../sponsored/sponsoredFormat';
+import { localTime, sponsoredShareText } from '../sponsored/sponsoredFormat';
 import SponsoredBy from '../sponsored/SponsoredBy';
+import SponsoredPrize from '../sponsored/SponsoredPrize';
+import LiveStart, { useServerNow } from '../sponsored/LiveStart';
 
 /** The server calls the game page makes. Tests pass fakes. */
 export const sponsoredApi = {
   load: fetchSponsored,
   enter: enterSponsored,
+  join: joinSponsored,
   start: startSponsoredRound,
   check: checkSponsoredRound,
   end: endSponsoredRound,
@@ -42,6 +46,7 @@ const NOT_COUNTED = {
  * puzzle on the server's clock); after the end the final board. "Sponsored
  * by" shows on the lobby, the rounds (a slim strip) and the results; our
  * own game name stays at the top. Times show in the player's own zone.
+ * A live game is joined here and played in its room (/room/{code}).
  */
 export default function SponsoredScreen({ api = sponsoredApi }) {
   const { code = '' } = useParams();
@@ -51,6 +56,7 @@ export default function SponsoredScreen({ api = sponsoredApi }) {
   const [outcome, setOutcome] = useState(null);
   const [score, setScore] = useState(0);
   const busy = useRef(false);
+  const navigate = useNavigate();
   const from = `/sponsored/${code}`;
 
   const load = useCallback(
@@ -128,6 +134,25 @@ export default function SponsoredScreen({ api = sponsoredApi }) {
     }
   };
 
+  // Live: join the lobby, then on to the room (where the game happens).
+  const join = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setView((v) => ({ ...v, phase: 'starting', error: null }));
+    try {
+      const game = await api.join(code);
+      busy.current = false;
+      // No "How to play" dialog on arrival: it would cover the start time, and the
+      // lobby already has the walkthrough under it.
+      if (game.me?.roomCode) navigate(`/room/${game.me.roomCode}`);
+      else setView({ phase: 'detail', game, error: null });
+    } catch (err) {
+      busy.current = false;
+      const fresh = await load(true);
+      setView((v) => ({ ...v, phase: 'detail', game: fresh ?? v.game, error: err?.message ?? 'Could not join.' }));
+    }
+  };
+
   const onOver = useCallback(
     (result) => {
       setOutcome(result);
@@ -189,17 +214,7 @@ export default function SponsoredScreen({ api = sponsoredApi }) {
     );
   }
 
-  return <Lobby game={game} auth={auth} error={error} busy={phase === 'starting'} from={from} code={code} onPlay={play} />;
-}
-
-/** Ticks once a second: the server's "now", from the offset measured when the page loaded. */
-function useServerNow(offset) {
-  const [now, setNow] = useState(() => Date.now() + offset);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now() + offset), 1000);
-    return () => clearInterval(timer);
-  }, [offset]);
-  return now;
+  return <Lobby game={game} auth={auth} error={error} busy={phase === 'starting'} from={from} code={code} onPlay={game.isLive ? join : play} />;
 }
 
 function Lobby({ game: g, auth, error, busy, from, code, onPlay }) {
@@ -214,26 +229,33 @@ function Lobby({ game: g, auth, error, busy, from, code, onPlay }) {
         <SponsoredBy brand={g.brand} />
         <p className="competition-head__status">
           <span className={`pill pill--${g.status}`}>{STATUS_LABELS[g.status] ?? g.status}</span>
-          {g.status === 'live' && (
+          {g.status === 'live' && !g.isLive && (
             <span className="competition-head__clock" role="timer">
               Ends in {countdown(g.endsAt - now)}
             </span>
           )}
+          {g.isLive && <span className="pill pill--dark">Live game</span>}
         </p>
         <h1 className="title sponsored-head__title">{g.title}</h1>
         {g.message && <p className="sponsored-head__message">{g.message}</p>}
-        {g.status === 'scheduled' && (
+        {g.isLive && g.status === 'scheduled' && <LiveStart game={g} />}
+        {g.isLive && g.status === 'live' && <p className="sponsored-head__message">It&apos;s being played right now.</p>}
+        {!g.isLive && g.status === 'scheduled' && (
           <p className="sponsored-countdown" role="timer" aria-label={`Starts in ${countdown(g.startsAt - now)}`}>
             <small>Starts in</small>
             <b>{countdown(g.startsAt - now)}</b>
           </p>
         )}
-        {g.prize && !ended && <Prize prize={g.prize} />}
-        <p className="competition-head__when">
-          {localTime(g.startsAt)} to {localTime(g.endsAt)} <small>(your time)</small>
-        </p>
+        {!ended && <SponsoredPrize prize={g.prize} />}
+        {!g.isLive && (
+          <p className="competition-head__when">
+            {localTime(g.startsAt)} to {localTime(g.endsAt)} <small>(your time)</small>
+          </p>
+        )}
         <p className="competition-head__rules">
-          {plural(g.puzzles, 'puzzle')}, {g.seconds} seconds each, one go. Most solved wins; a tie goes to the faster total time.
+          {g.isLive
+            ? `${plural(g.puzzles, 'round')}, ${g.seconds} seconds each, everyone plays together. Most points wins (faster answers score more); a tie goes to the faster total time.`
+            : `${plural(g.puzzles, 'puzzle')}, ${g.seconds} seconds each, one go. Most solved wins; a tie goes to the faster total time.`}
           {g.playerLimit ? ` Up to ${plural(g.playerLimit, 'player')}.` : ''}
         </p>
         {g.rules && <p className="sponsored-head__rules">{g.rules}</p>}
@@ -267,25 +289,6 @@ function Lobby({ game: g, auth, error, busy, from, code, onPlay }) {
   );
 }
 
-function Prize({ prize }) {
-  const winners = winnersText(prize.winners);
-  return (
-    <div className="sponsored-prize" aria-label="Prize">
-      <p className="sponsored-prize__text">
-        <span aria-hidden="true">🎁 </span>
-        {prize.text}
-      </p>
-      {(winners || prize.contact) && (
-        <p className="sponsored-prize__how">
-          {winners}
-          {winners && prize.contact ? ' · ' : ''}
-          {prize.contact}
-        </p>
-      )}
-    </div>
-  );
-}
-
 /** After the end: celebrate the top players (and the prize, only if there is one). */
 function Finale({ game: g }) {
   const top = g.board.filter((r) => r.rank === 1);
@@ -304,7 +307,7 @@ function Finale({ game: g }) {
           🏆 <b>{top.map((r) => r.name).join(', ')}</b> {top.length === 1 ? 'tops' : 'top'} the board.
         </p>
       )}
-      {g.prize && <Prize prize={g.prize} />}
+      <SponsoredPrize prize={g.prize} />
     </section>
   );
 }
@@ -341,6 +344,8 @@ function MePanel({ game: g, auth, error, busy, from, code, onPlay }) {
       </section>
     ) : null;
   }
+
+  if (g.isLive) return <LiveMePanel game={g} me={me} error={error} busy={busy} code={code} onJoin={onPlay} />;
 
   const p = me.play;
   const s = me.score;
@@ -386,7 +391,66 @@ function MePanel({ game: g, auth, error, busy, from, code, onPlay }) {
   );
 }
 
+/** A live game: join the lobby (or go back to it), admins open the host view, and the score after. */
+function LiveMePanel({ game: g, me, error, busy, code, onJoin }) {
+  const s = me.score;
+  const why = me.notCounted && !me.isHost ? NOT_COUNTED[me.notCounted] : null;
+  const shareText = sponsoredShareText({ title: g.title, brand: g.brand?.name ?? null, solved: null, puzzles: g.puzzles, url: g.url, points: s ? s.points : null, rank: s?.rank, ended: g.status === 'ended' });
+
+  return (
+    <section className="card competition-me" aria-label="Your game">
+      {why && (
+        <p className="competition-me__note" role="note">
+          {why}
+        </p>
+      )}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      {s && (
+        <p className="competition-me__score">
+          {s.rank ? <b>#{s.rank} · </b> : null}
+          {s.points ?? 0} points · {s.solved}/{g.puzzles} solved
+        </p>
+      )}
+      {me.isHost && me.roomCode && g.status !== 'ended' && g.status !== 'cancelled' && (
+        <>
+          <p className="competition-me__hint">You&apos;re an admin: you run this game. Players join here and wait in the lobby.</p>
+          <Link className="btn btn--green btn--big btn--block" to={`/room/${me.roomCode}`}>
+            Open host view
+          </Link>
+        </>
+      )}
+      {!me.isHost && me.joined && me.roomCode && (g.status === 'scheduled' || g.status === 'live') && (
+        <>
+          <Link className="btn btn--green btn--big btn--block" to={`/room/${me.roomCode}`}>
+            {g.status === 'live' ? 'Back to the game' : 'Go to the lobby'}
+          </Link>
+          {g.status === 'scheduled' && <p className="competition-me__hint">You&apos;re in. Wait in the lobby: the game starts there for everyone at once.</p>}
+        </>
+      )}
+      {!me.isHost && !me.joined && g.status === 'scheduled' && !g.full && (
+        <>
+          <button type="button" className="btn btn--green btn--big btn--block" disabled={busy} onClick={onJoin}>
+            {busy ? 'Joining…' : 'Join the game'}
+          </button>
+          <p className="competition-me__hint">Join now and wait in the lobby. Everyone plays the same puzzles at the same time.</p>
+        </>
+      )}
+      {!me.isHost && !me.joined && g.status === 'scheduled' && g.full && <p className="competition-me__hint">This game is full.</p>}
+      {!me.isHost && !me.joined && g.status === 'live' && <p className="competition-me__hint">This game has already started.</p>}
+      {(g.status === 'scheduled' || (s && g.status === 'ended')) && (
+        <SharePanel text={shareText} label={s ? 'Share your score' : 'Invite friends'} kind="sponsored" code={code} />
+      )}
+    </section>
+  );
+}
+
 function Board({ game: g, me }) {
+  // A live game has no scores before it starts: everyone would show 0 pts.
+  if (g.isLive && g.status === 'scheduled') return null;
   if (g.board.length === 0) {
     return g.status === 'live' ? (
       <section className="card competition-top" aria-label="Top players">
@@ -404,7 +468,7 @@ function Board({ game: g, me }) {
             <span className="competition-top__rank">{r.rank}</span>
             <span className="competition-top__name">{r.name}</span>
             <span className="competition-top__pts">
-              {r.solved}/{g.puzzles} <small>{formatDuration(r.timeMs)}</small>
+              {g.isLive ? `${r.points ?? 0} pts` : `${r.solved}/${g.puzzles}`} <small>{formatDuration(r.timeMs)}</small>
             </span>
           </li>
         ))}

@@ -142,7 +142,7 @@ describe('admin sponsored games', () => {
     await user.type(screen.getByLabelText('Ends (Nigeria time)'), '2027-01-12T18:00');
     expect(screen.getByRole('switch', { name: 'This game has a prize' })).not.toBeChecked();
     expect(screen.queryByLabelText('Prize description')).not.toBeInTheDocument();
-    expect(screen.getByText(/Live: everyone starts together \(coming later, up to 20 players\)/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Live: everyone starts together \(up to 20 players\)/)).not.toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
 
     expect(api.createSponsoredGame).toHaveBeenCalledWith({
@@ -235,6 +235,55 @@ describe('admin sponsored games', () => {
     expect(r.getByText(/no emails or phone numbers/)).toBeInTheDocument();
     await user.click(r.getByRole('button', { name: 'Export CSV' }));
     expect(api.downloadSponsoredCsv).toHaveBeenCalledWith(8, 'ACME234567');
+  });
+
+  it('makes a live game with an optional start time and no end time', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi();
+    renderAt('/admin/sponsored/new', '/admin/sponsored/new', <AdminSponsoredScreen api={api} />);
+
+    await user.selectOptions(await screen.findByLabelText('Brand'), '3');
+    await user.type(screen.getByLabelText('Title'), 'Acme Live');
+    await user.click(screen.getByLabelText(/Live: everyone starts together/));
+    expect(screen.queryByLabelText('Ends (Nigeria time)')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Starts (Nigeria time, optional)')).not.toBeRequired();
+    expect(screen.getByText(/Leave the start empty to start it yourself/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Player limit (optional)')).toHaveAttribute('max', '20');
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    const sent = api.createSponsoredGame.mock.calls[0][0];
+    expect(sent).toMatchObject({ type: 'live', starts_at: null });
+    expect(sent).not.toHaveProperty('ends_at');
+  });
+
+  it('starts a scheduled live game now after a confirm, and links to the host view', async () => {
+    const user = userEvent.setup();
+    const scheduledLive = game({ type: 'live', status: 'scheduled', ends_at: null, starts_at: null, room_code: 'ROOM42', room_players: 3, seats: 20, started_at: null });
+    const api = fakeApi({
+      sponsoredGame: vi.fn().mockResolvedValue(scheduledLive),
+      startSponsoredGame: vi.fn().mockResolvedValue({ ...scheduledLive, status: 'live', locked: true, started_at: '2027-01-10T17:00:00Z' }),
+    });
+    renderAt('/admin/sponsored/8', '/admin/sponsored/:id', <AdminSponsoredScreen api={api} />);
+
+    expect(await screen.findByText(/3 of 20 in the lobby\. No start time: start it when you're ready\./)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open host view' })).toHaveAttribute('href', '/room/ROOM42');
+    // The type can't change once scheduled.
+    expect(screen.getByLabelText(/Live: everyone starts together/)).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Start now' }));
+    const sheet = within(await screen.findByRole('dialog'));
+    expect(sheet.getByText(/3 players are in the lobby/)).toBeInTheDocument();
+    await user.click(sheet.getByRole('button', { name: 'Start now' }));
+    expect(api.startSponsoredGame).toHaveBeenCalledWith(8);
+  });
+
+  it('says when nobody had joined at the start time', async () => {
+    const api = fakeApi({
+      sponsoredGame: vi.fn().mockResolvedValue(game({ type: 'live', status: 'scheduled', ends_at: null, room_code: 'ROOM42', room_players: 0, seats: 20, start_missed: true })),
+    });
+    renderAt('/admin/sponsored/8', '/admin/sponsored/:id', <AdminSponsoredScreen api={api} />);
+    expect(await screen.findByText(/Nobody had joined at the start time, so it's waiting for you/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start now' })).toBeDisabled();
   });
 
   it('schedules a draft, and asks for a reason before cancelling', async () => {

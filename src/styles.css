@@ -4767,3 +4767,46 @@ a {
   max-width: 100%;
   object-fit: contain;
 }
+
+/* Live sponsored games: when the game starts (lobby and game page). */
+.live-start {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  color: #fff;
+  text-align: center;
+}
+.live-start p {
+  margin: 0;
+}
+.live-start__text {
+  font-weight: 800;
+}
+.live-start__clock {
+  display: grid;
+  justify-items: center;
+}
+.live-start__clock b {
+  font-family: var(--display);
+  font-size: 2rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--yellow);
+}
+.sponsored-card {
+  display: grid;
+  gap: 10px;
+  color: var(--ink);
+}
+.sponsored-card__title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.3rem;
+}
+.admin-clear-time {
+  justify-self: start;
+  min-height: 44px;
+}
