@@ -205,6 +205,7 @@ export default function ChallengeScreen({ api = challengeApi }) {
     const last = outcome.finished || round.number >= challenge.roundsTotal;
     return (
       <RoundOver
+        code={code}
         round={round}
         outcome={outcome}
         roundsTotal={challenge.roundsTotal}
@@ -385,7 +386,7 @@ function ChallengeRound({ code, round, roundsTotal, score, api, onOver }) {
   );
 }
 
-function RoundOver({ round, outcome, roundsTotal, from, last, onNext }) {
+function RoundOver({ code, round, outcome, roundsTotal, from, last, onNext }) {
   const tiles = useMemo(() => withColors(round.tiles), [round.tiles]);
   return (
     <main className="app">
@@ -404,7 +405,7 @@ function RoundOver({ round, outcome, roundsTotal, from, last, onNext }) {
           {plural(outcome.solved, 'puzzle')} solved · <span aria-hidden="true">★</span> {fmt(outcome.score)}
         </p>
       </section>
-      <AnswerReveal answer={outcome.reveal} round={round} />
+      <AnswerReveal answer={outcome.reveal} round={round} report={{ mode: 'challenge', code, number: round.number }} />
       {outcome.correct && outcome.xp?.eligible && <XpCard entry={outcome.xp} from={from} />}
       <div className="grow" />
       <button type="button" className="btn btn--green btn--big btn--block" onClick={onNext}>
@@ -503,6 +504,7 @@ function ChallengeResults({ challenge, code, api, gameXp, guest, from }) {
             : passOnText(challenge, mine?.solved ?? me?.play?.solved ?? 0, mine?.timeMs ?? me?.play?.timeMs ?? null)
         }
         label="Pass it on"
+        kind="challenge"
         shareLabel={isSender ? 'Send to friends' : 'Challenge your friends'}
       />
 

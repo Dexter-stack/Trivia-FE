@@ -15,6 +15,7 @@ export default function RoundResults({
   round = null,
   xp = null, // this player's XP entry for the round
   xpFrom = null, // guests: where sign-up comes back to
+  code = null, // the room, for "Report puzzle"
 }) {
   const left = useCountdown(intermission?.nextRoundAt ?? 0, clockOffset);
   const seconds = Math.ceil(left / 1000);
@@ -62,7 +63,7 @@ export default function RoundResults({
 
       <XpCard entry={xp} scope="round" from={xpFrom} />
 
-      <AnswerReveal answer={answer} round={round} />
+      <AnswerReveal answer={answer} round={round} report={code && round ? { mode: 'room', code, number: round.number } : null} />
 
       <ScoreReveal players={players} meId={meId} gained={gained} />
 

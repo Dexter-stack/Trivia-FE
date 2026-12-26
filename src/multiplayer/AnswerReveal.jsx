@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import Tile from '../components/Tile';
 import { withColors } from '../ui/look';
+import ReportPuzzle from '../report/ReportPuzzle';
 
 const noop = () => {};
 
@@ -8,8 +9,9 @@ const noop = () => {};
  * "The answer was…" after a round, for everyone: the answer in words, the
  * puzzle's tiles in solution order, why they read that way, and an optional
  * fun fact. The server sends the answer only once the round is over.
+ * `report`: the round's context for "Report puzzle" (none in practice).
  */
-export default function AnswerReveal({ answer, round }) {
+export default function AnswerReveal({ answer, round, report = null }) {
   const tiles = useMemo(() => {
     if (!answer || !round) return [];
     const byId = new Map(withColors(round.tiles).map((t) => [t.id, t]));
@@ -36,6 +38,7 @@ export default function AnswerReveal({ answer, round }) {
           <b>Fun fact:</b> {answer.funFact}
         </p>
       )}
+      {report && <ReportPuzzle context={report} />}
     </section>
   );
 }

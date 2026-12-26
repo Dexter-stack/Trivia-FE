@@ -15,6 +15,23 @@ vi.mock('../api/adminPuzzles', () => ({
   createPuzzle: vi.fn(),
   updatePuzzle: vi.fn(),
 }));
+vi.mock('../api/admin', () => ({
+  approvePuzzle: vi.fn(),
+  rejectPuzzle: vi.fn(),
+  adminApi: {
+    overview: vi.fn().mockResolvedValue({
+      attention: [],
+      players: { new: 0, new_accounts: 0, new_guests: 0, active: 0 },
+      games: { room: 0, solo: 0, daily: 0, challenge: 0, total: 0 },
+      return: { day1: { cohort: 0, returned: 0, rate: null }, day7: { cohort: 0, returned: 0, rate: null } },
+      daily: { started: 0, finished: 0, solved: 0, completion_rate: null },
+      shares: { total: 0, by_kind: { daily: 0, challenge: 0, room: 0 }, challenge_links: 0 },
+      guest_signups: 0,
+      from: '2026-12-20',
+      to: '2026-12-26',
+    }),
+  },
+}));
 
 const cab = {
   id: 7,
@@ -71,17 +88,20 @@ describe('admin puzzle screens', () => {
     const user = userEvent.setup();
     adminApi.listPuzzles.mockResolvedValue({ puzzles: [cab, { ...cab, id: 8, answer: 'OLD', active: false }], page: 1, lastPage: 1, total: 2 });
     renderApp('/');
-    await user.click(await screen.findByRole('link', { name: 'Manage puzzles' }));
+    await user.click(await screen.findByRole('link', { name: 'Admin' }));
+    await user.click(await screen.findByRole('link', { name: 'Puzzles' }));
 
     const list = within(await screen.findByRole('list', { name: 'Puzzles' }));
     expect(list.getByRole('link', { name: /CAB/ })).toHaveAttribute('href', '/admin/puzzles/7');
-    expect(list.getByText('retired')).toBeInTheDocument();
-    expect(adminApi.listPuzzles).toHaveBeenLastCalledWith({ difficulty: undefined, active: undefined, search: '', page: 1 });
+    expect(list.getByText('off')).toBeInTheDocument();
+    const none = { difficulty: undefined, status: undefined, category: undefined, flag: undefined, search: '', page: 1 };
+    expect(adminApi.listPuzzles).toHaveBeenLastCalledWith(none);
 
     await user.selectOptions(screen.getByLabelText('Difficulty'), 'beginner');
-    await user.selectOptions(screen.getByLabelText('Status'), '0');
+    await user.selectOptions(screen.getByLabelText('Status'), 'off');
+    await user.selectOptions(screen.getByLabelText('Solve rate'), 'hard');
     await user.type(screen.getByLabelText('Search answers'), 'ca{Enter}');
-    expect(adminApi.listPuzzles).toHaveBeenLastCalledWith({ difficulty: 'beginner', active: false, search: 'ca', page: 1 });
+    expect(adminApi.listPuzzles).toHaveBeenLastCalledWith({ ...none, difficulty: 'beginner', status: 'off', flag: 'hard', search: 'ca' });
   });
 
   it('edits a puzzle, sending only what changed, and shows server errors', async () => {

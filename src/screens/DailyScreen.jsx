@@ -249,9 +249,9 @@ function DailyResult({ day, tiles, justFinished, guest, signedIn, coins, buyFree
         </pre>
       </section>
 
-      <SharePanel text={text} />
+      <SharePanel text={text} kind="daily" />
 
-      <AnswerReveal answer={day.result?.answer} round={day.round} />
+      <AnswerReveal answer={day.result?.answer} round={day.round} report={{ mode: 'daily', date: day.date }} />
       {day.xp ? (
         <XpCard entry={day.xp} from="/daily" />
       ) : (

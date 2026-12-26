@@ -218,6 +218,7 @@ export default function RoomScreen() {
           round={round}
           xp={state.xp?.scope === round?.number ? myXp : null}
           xpFrom={user?.is_guest ? `/room/${code}` : null}
+          code={code}
         />
       )}
 
