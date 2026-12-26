@@ -45,7 +45,7 @@ function Stat({ value, label, extra = null }) {
 
 /**
  * Profile (a bottom-bar tab): who you are, your level, stars, coins, streak
- * and badges, links to competitions, offline practice and (admins) the admin
+ * and badges, links to competitions, sponsored games, offline practice and (admins) the admin
  * area, and Log out. Guests get the sign-up prompt in place of the stats.
  */
 export default function ProfileScreen({ api = profileApi }) {
@@ -112,6 +112,9 @@ export default function ProfileScreen({ api = profileApi }) {
       <nav className="profile-links" aria-label="More">
         <Link className="profile-link" to="/competitions">
           <span aria-hidden="true">🏅</span> Competitions
+        </Link>
+        <Link className="profile-link" to="/sponsored">
+          <span aria-hidden="true">🎁</span> Sponsored games
         </Link>
         <Link className="profile-link" to="/practice">
           <span aria-hidden="true">📥</span> Offline practice

@@ -31,6 +31,11 @@ const AdminLogScreen = lazy(() => import('./admin/AdminLogScreen'));
 const AdminCompetitionsScreen = lazy(() => import('./admin/AdminCompetitionsScreen'));
 const AdminCompetitionScreen = lazy(() => import('./admin/AdminCompetitionScreen'));
 const AdminGroupsScreen = lazy(() => import('./admin/AdminGroupsScreen'));
+const AdminBrandsScreen = lazy(() => import('./admin/AdminBrandsScreen'));
+const AdminSponsoredGamesScreen = lazy(() => import('./admin/AdminSponsoredGamesScreen'));
+const AdminSponsoredScreen = lazy(() => import('./admin/AdminSponsoredScreen'));
+const SponsoredGamesScreen = lazy(() => import('./screens/SponsoredGamesScreen'));
+const SponsoredScreen = lazy(() => import('./screens/SponsoredScreen'));
 const CompetitionsScreen = lazy(() => import('./screens/CompetitionsScreen'));
 const CompetitionScreen = lazy(() => import('./screens/CompetitionScreen'));
 const ProfileScreen = lazy(() => import('./screens/ProfileScreen'));
@@ -120,6 +125,23 @@ function AppRoutes() {
           </RequireOnline>
         }
       />
+      {/* Sponsored games: anyone can look; playing needs an account. */}
+      <Route
+        path="/sponsored"
+        element={
+          <RequireOnline what="Sponsored games">
+            <SponsoredGamesScreen />
+          </RequireOnline>
+        }
+      />
+      <Route
+        path="/sponsored/:code"
+        element={
+          <RequireOnline what="A sponsored game">
+            <SponsoredScreen />
+          </RequireOnline>
+        }
+      />
       {/* Challenge links: anyone can play, signed-out friends as guests. */}
       <Route
         path="/c/:code"
@@ -182,6 +204,10 @@ function AppRoutes() {
         ['/admin/competitions/new', AdminCompetitionScreen],
         ['/admin/competitions/:id', AdminCompetitionScreen],
         ['/admin/groups', AdminGroupsScreen],
+        ['/admin/brands', AdminBrandsScreen],
+        ['/admin/sponsored', AdminSponsoredGamesScreen],
+        ['/admin/sponsored/new', AdminSponsoredScreen],
+        ['/admin/sponsored/:id', AdminSponsoredScreen],
       ].map(([path, Screen]) => (
         <Route
           key={path}

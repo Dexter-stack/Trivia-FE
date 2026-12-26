@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import AdminNav from './AdminNav';
 import ConfirmSheet from './ConfirmSheet';
+import PrizeFields, { NO_PRIZE, prizeBody, prizeFrom } from './PrizeFields';
 import { adminApi } from '../api/admin';
 import { formatDuration } from '../challenge/score';
 import { lagosTime, STATUS_LABELS, TYPE_LABELS } from '../competition/competitionFormat';
@@ -36,7 +37,6 @@ const EMPTY = {
   ends_at: '',
   top_n: 10,
   min_players: 5,
-  prize: '',
   sponsor_name: '',
 };
 
@@ -51,14 +51,13 @@ const fromCompetition = (c) => ({
   ends_at: toLagosInput(c.ends_at),
   top_n: c.top_n,
   min_players: c.min_players,
-  prize: c.prize ?? '',
   sponsor_name: c.sponsor_name ?? '',
 });
 
 /**
  * Admin: make or edit a competition (/admin/competitions/new or /:id).
- * Before the start everything can change; once live, only the name, prize
- * and sponsor. Schedule, reshuffle, duplicate, cancel (with a confirm), the
+ * Before the start everything can change; once live, only the name and
+ * sponsor (never the prize). Schedule, reshuffle, duplicate, cancel (with a confirm), the
  * players (disqualify with a reason) and the results CSV.
  */
 export default function AdminCompetitionScreen({ api = adminApi }) {
@@ -68,6 +67,7 @@ export default function AdminCompetitionScreen({ api = adminApi }) {
   const [meta, setMeta] = useState(null);
   const [competition, setCompetition] = useState(null);
   const [form, setForm] = useState(EMPTY);
+  const [prize, setPrize] = useState(NO_PRIZE);
   const [errors, setErrors] = useState({});
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(null);
@@ -88,6 +88,7 @@ export default function AdminCompetitionScreen({ api = adminApi }) {
       const c = await api.competition(id);
       setCompetition(c);
       setForm(fromCompetition(c));
+      setPrize(prizeFrom(c));
     } catch (err) {
       setError(err.message);
     }
@@ -113,6 +114,7 @@ export default function AdminCompetitionScreen({ api = adminApi }) {
       } else if (result?.id) {
         setCompetition(result);
         setForm(fromCompetition(result));
+        setPrize(prizeFrom(result));
       }
       setSaved(message);
       return result;
@@ -127,7 +129,9 @@ export default function AdminCompetitionScreen({ api = adminApi }) {
 
   const save = (e) => {
     e.preventDefault();
-    const fields = locked ? { name: form.name, prize: form.prize || null, sponsor_name: form.sponsor_name || null } : { ...form, prize: form.prize || null, sponsor_name: form.sponsor_name || null };
+    const fields = locked
+      ? { name: form.name, sponsor_name: form.sponsor_name || null }
+      : { ...form, sponsor_name: form.sponsor_name || null, ...prizeBody(prize) };
     run(() => (isNew ? api.createCompetition(fields) : api.updateCompetition(competition.id, fields)), isNew ? 'Saved as a draft.' : 'Saved.');
   };
 
@@ -153,7 +157,7 @@ export default function AdminCompetitionScreen({ api = adminApi }) {
           </p>
           {competition.winner && <p>🏆 Winner: {competition.winner.name}</p>}
           {competition.cancelled_reason && <p>Cancelled: {competition.cancelled_reason}</p>}
-          {locked && !over && <p className="admin-muted">It has started: puzzles, groups, times and scoring rules are locked. You can still change the name, prize and sponsor.</p>}
+          {locked && !over && <p className="admin-muted">It has started: puzzles, groups, times and scoring rules are locked. You can still change the name and sponsor; the prize is locked.</p>}
           <div className="btn-row admin-comp-actions">
             {competition.status === 'draft' && (
               <button type="button" className="btn btn--green btn--small" disabled={busy} onClick={() => run(() => api.scheduleCompetition(competition.id), 'Scheduled: players can see it and join a group.')}>
@@ -243,9 +247,7 @@ export default function AdminCompetitionScreen({ api = adminApi }) {
           <Field label="Ends (Nigeria time)" error={errors.ends_at}>
             <input type="datetime-local" value={form.ends_at} onChange={set('ends_at')} required disabled={locked} />
           </Field>
-          <Field label="Prize (optional)" error={errors.prize}>
-            <input value={form.prize} onChange={set('prize')} maxLength={300} disabled={over} />
-          </Field>
+          <PrizeFields value={prize} onChange={setPrize} errors={errors} locked={locked} />
           <Field label="Sponsor (optional)" error={errors.sponsor_name}>
             <input value={form.sponsor_name} onChange={set('sponsor_name')} maxLength={80} disabled={over} />
           </Field>
@@ -368,7 +370,7 @@ function Logo({ api, competition, onChange, onError }) {
   };
   return (
     <div className="field admin-comp-logo">
-      <span>Sponsor logo (PNG, JPG or WebP, up to 300 KB)</span>
+      <span>Sponsor logo (PNG, JPG or WebP, up to 2 MB; resized to 512 px)</span>
       {competition.sponsor_logo_url && <img src={competition.sponsor_logo_url} alt="Sponsor logo" width="48" height="48" />}
       <input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => upload(e.target.files?.[0])} aria-label="Sponsor logo" />
       {competition.sponsor_logo_url && (

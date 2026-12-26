@@ -307,7 +307,7 @@ function Intro({ challenge, signedIn, user, error, busy, onPlay }) {
 }
 
 /** One round on the server's clock. Mount with key={round.number}. Competitions reuse it. */
-export function ChallengeRound({ code, round, roundsTotal, score, api, onOver }) {
+export function ChallengeRound({ code, round, roundsTotal, score, api, onOver, strip = null }) {
   const [shown, setShown] = useState(score);
   const ending = useRef(false);
 
@@ -359,6 +359,7 @@ export function ChallengeRound({ code, round, roundsTotal, score, api, onOver })
         center={<Countdown round={round} onTimeUp={state.status === 'correct' ? undefined : end} timeUpSound={state.status !== 'correct'} />}
       />
       <TimeBar round={round} />
+      {strip}
       <BossBanner round={round} />
       <RoundMeta round={round} />
       <AnswerBar
@@ -386,12 +387,16 @@ export function ChallengeRound({ code, round, roundsTotal, score, api, onOver })
   );
 }
 
-/** A round's verdict and answer. `report` says which round a report is about (default: this challenge's). */
-export function RoundOver({ code, round, outcome, roundsTotal, from, last, onNext, report = null }) {
+/**
+ * A round's verdict and answer. `report` says which round a report is about
+ * (default: this challenge's). `strip` (e.g. "Sponsored by") sits under the title.
+ */
+export function RoundOver({ code, round, outcome, roundsTotal, from, last, onNext, report = null, strip = null }) {
   const tiles = useMemo(() => withColors(round.tiles), [round.tiles]);
   return (
     <main className="app">
       <p className="brand">[ REBUS PUZZLE GAME ]</p>
+      {strip}
       {!outcome.correct && outcome.reveal && (
         <NearMiss tiles={solutionTiles(tiles, outcome.reveal.tileIds)} mode={round.mode} title="The answer was" />
       )}

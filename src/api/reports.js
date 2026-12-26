@@ -25,9 +25,12 @@ export async function submitReport(context, reason, note = '') {
   return { alreadyReported: res?.data?.already_reported === true };
 }
 
-/** Count a Share or Copy tap for the admin overview. Fire and forget: never fails the UI. */
-export function trackShare(kind) {
+/**
+ * Count a Share or Copy tap for the admin overview (a sponsored game's also
+ * names the game, for its brand report). Fire and forget: never fails the UI.
+ */
+export function trackShare(kind, code = null) {
   Promise.resolve()
-    .then(() => apiRequest('/api/events/share', { method: 'POST', body: { kind } }))
+    .then(() => apiRequest('/api/events/share', { method: 'POST', body: code ? { kind, code } : { kind } }))
     .catch(() => {});
 }

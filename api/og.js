@@ -1,5 +1,6 @@
 // /api/og?code={code}: the 1200x630 share image for a challenge (or
-// ?competition={code}&group={id} for a competition), drawn from
+// ?competition={code}&group={id} for a competition, ?sponsored={code} for a
+// sponsored game), drawn from
 // the server's challenge (so it can't be made to say anything else). Falls
 // back to the site's usual share image.
 //
@@ -9,6 +10,7 @@ import { readFile } from 'node:fs/promises';
 import { ImageResponse } from '@vercel/og';
 import { loadChallenge } from './_lib/challengeMeta.js';
 import { competitionTree, loadCompetition } from './_lib/competitionMeta.js';
+import { loadSponsored, sponsoredTree } from './_lib/sponsoredMeta.js';
 import { ogTree } from './_lib/ogTree.js';
 
 export const config = { runtime: 'nodejs' };
@@ -26,7 +28,10 @@ const loadFonts = () =>
 export async function render(request, { apiUrl = process.env.VITE_API_URL, fetchImpl = fetch } = {}) {
   const url = new URL(request.url);
   let tree = null;
-  if (url.searchParams.has('competition')) {
+  if (url.searchParams.has('sponsored')) {
+    const game = await loadSponsored(url.searchParams.get('sponsored'), { apiUrl, fetchImpl });
+    tree = game ? sponsoredTree(game) : null;
+  } else if (url.searchParams.has('competition')) {
     const competition = await loadCompetition(url.searchParams.get('competition'), url.searchParams.get('group'), { apiUrl, fetchImpl });
     tree = competition ? competitionTree(competition) : null;
   } else {

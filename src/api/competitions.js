@@ -66,7 +66,10 @@ function toSummary(c, receivedAt) {
     startsAt: time(c.starts_at),
     endsAt: time(c.ends_at),
     clockOffset: Number.isNaN(serverNow) ? 0 : serverNow - receivedAt,
+    // Only when the competition has a prize: otherwise players see nothing about prizes.
     prize: c.prize ?? null,
+    prizeWinners: num(c.prize_winners),
+    prizeContact: c.prize_contact ?? null,
     sponsor: c.sponsor ? { name: c.sponsor.name ?? null, logoUrl: c.sponsor.logo_url ?? null } : null,
     winner: toGroup(c.winner),
     url: c.url ?? null,

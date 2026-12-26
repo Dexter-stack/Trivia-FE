@@ -24,7 +24,7 @@ export function day(date) {
   return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
-export const MODE_LABELS = { room: 'Rooms', solo: 'Solo', daily: 'Daily', challenge: 'Challenges', competition: 'Competitions' };
+export const MODE_LABELS = { room: 'Rooms', solo: 'Solo', daily: 'Daily', challenge: 'Challenges', competition: 'Competitions', sponsored: 'Sponsored' };
 export const REASON_LABELS = {
   wrong_answer: 'Wrong answer',
   confusing: 'Confusing',
