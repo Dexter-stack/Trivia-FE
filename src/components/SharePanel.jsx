@@ -1,20 +1,23 @@
 import { useState } from 'react';
 import { shareResult } from '../daily/share';
+import { trackShare } from '../api/reports';
 
 /**
  * Text to share, with Share (the phone's share sheet, else WhatsApp) and
  * Copy. Used by the daily result and challenge links.
  */
-export default function SharePanel({ text, label = 'Share', shareLabel = 'Share' }) {
+export default function SharePanel({ text, label = 'Share', shareLabel = 'Share', kind = null }) {
   const [note, setNote] = useState(null);
 
   const share = async () => {
+    if (kind) trackShare(kind);
     const how = await shareResult(text);
     if (how === 'whatsapp') setNote('Opening WhatsApp…');
   };
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text);
+      if (kind) trackShare(kind);
       setNote('Copied! Paste it anywhere.');
     } catch {
       setNote('Could not copy: select the text above instead.');

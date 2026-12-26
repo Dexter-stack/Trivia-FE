@@ -5,6 +5,7 @@ import { inviteUrl } from './share';
 import { POINTS_PER_ROUND } from '../game/scoring';
 import LobbyHowTo from '../howto/LobbyHowTo';
 import RoomSettingsInfo from './RoomSettingsInfo';
+import { trackShare } from '../api/reports';
 
 function HostNotice({ notice, meId }) {
   if (!notice) return null;
@@ -37,6 +38,7 @@ export default function Lobby({ room, meId, online, notice = null, onStart, onLe
   const copyInvite = async () => {
     try {
       await navigator.clipboard.writeText(inviteUrl(room));
+      trackShare('room');
       setCopied(true);
     } catch {
       // Clipboard blocked: the code is on screen anyway.

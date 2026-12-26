@@ -222,7 +222,7 @@ function SoloPlay({ game, api, onRestart, onPickCategory }) {
           title="The answer was"
         />
       )}
-      {roundOver && <AnswerReveal answer={state.reveal} round={round} />}
+      {roundOver && <AnswerReveal answer={state.reveal} round={round} report={{ mode: 'solo', gameId: game.id, number: Number(round.id) }} />}
       {state.status === 'correct' && <XpCard entry={state.xp} from="/solo" />}
       {!roundOver && (
         <>

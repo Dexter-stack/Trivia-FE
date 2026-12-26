@@ -30,7 +30,8 @@ const FALLBACK_MESSAGES = {
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
-// Called when an authenticated request gets a 401 (expired or revoked token).
+// Called when an authenticated request gets a 401 (expired or revoked token),
+// or a 403 account_suspended (with reason 'suspended').
 let unauthorizedHandler = null;
 export function setUnauthorizedHandler(fn) {
   unauthorizedHandler = fn;
@@ -100,6 +101,8 @@ export async function apiRequest(
     const message =
       data?.message || FALLBACK_MESSAGES[response.status] || `Server error (${response.status}).`;
     if (response.status === 401 && token) unauthorizedHandler?.();
+    // Suspended by an admin: signed out everywhere, with a notice.
+    if (response.status === 403 && data?.code === 'account_suspended' && token) unauthorizedHandler?.('suspended');
     throw new ApiError(message, response.status, data?.errors, data?.code, data ?? undefined);
   }
 

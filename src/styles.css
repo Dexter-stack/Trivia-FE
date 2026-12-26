@@ -3233,3 +3233,506 @@ a {
     display: none;
   }
 }
+
+/* ---------- Admin area (overview, daily, players, reports, log) ---------- */
+.pill--pink {
+  background: var(--pink);
+  color: #fff;
+}
+.admin-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  margin: 0 -4px;
+  padding: 2px 4px 6px;
+  scrollbar-width: none;
+}
+.admin-tab {
+  flex: none;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--on-dark);
+  font-weight: 800;
+  text-decoration: none;
+}
+.admin-tab.is-active {
+  background: var(--yellow);
+  color: var(--ink);
+}
+.admin-tab:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+.app--admin .section-head {
+  gap: 10px;
+}
+.app--admin .section-head .title {
+  overflow-wrap: anywhere;
+}
+.segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--bg-deep);
+}
+.segmented button {
+  min-height: 38px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--on-dark);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.segmented button.is-on {
+  background: var(--lav);
+  color: var(--ink);
+}
+.admin-muted {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.app--admin > .admin-muted,
+.admin-foot {
+  color: var(--on-dark-soft);
+}
+.admin-error,
+.admin-saved {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--lav);
+  font-weight: 700;
+}
+.admin-saved {
+  color: var(--green-lip);
+}
+.admin-attention ul {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-attention a {
+  display: block;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: #fff4d6;
+  color: var(--ink);
+  font-weight: 800;
+  text-decoration: none;
+}
+.admin-attention a::before {
+  content: '⚠️ ';
+}
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (min-width: 640px) {
+  .admin-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.admin-stat {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--lav);
+  color: var(--ink);
+}
+.admin-stat__label {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+.admin-stat__value {
+  font-family: var(--display);
+  font-size: 1.7rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+.admin-stat small {
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.admin-bars {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-bars li {
+  display: grid;
+  grid-template-columns: 6.5em 1fr 3em;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.admin-bars b {
+  text-align: right;
+}
+.admin-bars__bar {
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--blue) var(--w), var(--lav-2) var(--w));
+}
+.admin-filters select,
+.admin-filters input {
+  min-width: 0;
+  width: 100%;
+}
+.admin-filters--puzzles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.admin-filters--puzzles input {
+  grid-column: 1 / 2;
+}
+@media (min-width: 640px) {
+  .admin-filters--puzzles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .admin-filters--puzzles input {
+    grid-column: 1 / 4;
+  }
+}
+.admin-filters--one {
+  grid-template-columns: 1fr auto;
+}
+.admin-filters--one input {
+  grid-column: auto;
+}
+.admin-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+.admin-row .admin-list__link {
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.admin-row__btn {
+  flex: none;
+}
+.admin-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.admin-pills .pill {
+  min-height: 24px;
+  padding: 2px 9px;
+  font-size: 0.75rem;
+}
+.admin-statline {
+  color: var(--blue-lip);
+  font-weight: 800;
+}
+@media (max-width: 420px) {
+  .admin-list__tiles {
+    display: none;
+  }
+}
+.admin-preview {
+  display: grid;
+  gap: 10px;
+}
+.admin-preview__answer {
+  margin: 0;
+}
+.puzzle-preview {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+}
+.puzzle-preview .round-meta {
+  color: var(--on-dark);
+}
+.puzzle-preview__slots,
+.puzzle-preview__bank {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.puzzle-preview__slots .slot {
+  width: 44px;
+  height: 48px;
+}
+.puzzle-preview__bank .tile {
+  pointer-events: none;
+}
+.admin-days {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-day {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--lav);
+  color: var(--ink);
+}
+.admin-day.is-locked {
+  background: var(--lav-2);
+}
+.admin-day__head {
+  display: grid;
+  grid-template-columns: 4.6em 1fr;
+  align-items: center;
+  gap: 8px;
+}
+.admin-day__date {
+  display: grid;
+  line-height: 1.15;
+}
+.admin-day__date small,
+.admin-day__puzzle small {
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+.admin-day__puzzle {
+  display: grid;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.admin-day__puzzle:disabled {
+  cursor: default;
+}
+.admin-day__actions,
+.admin-day__head > .pill {
+  grid-column: 1 / -1;
+  justify-self: end;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+@media (min-width: 560px) {
+  .admin-day__head {
+    grid-template-columns: 5em 1fr auto;
+  }
+  .admin-day__actions,
+  .admin-day__head > .pill {
+    grid-column: auto;
+  }
+}
+.admin-day__actions .icon-btn {
+  background: var(--panel-2);
+}
+.admin-day__actions .icon-btn:disabled {
+  opacity: 0.35;
+}
+.admin-day__preview {
+  margin-top: 10px;
+}
+.admin-pick {
+  display: grid;
+  gap: 6px;
+  max-height: 50vh;
+  overflow-y: auto;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-pick button {
+  display: grid;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--lav);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.admin-pick small {
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+.admin-dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 10px 0 0;
+}
+.admin-dl dt {
+  color: var(--ink-soft);
+  font-weight: 800;
+}
+.admin-dl dd {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.admin-suspended {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: #ffe0e4;
+  color: var(--pink-lip);
+  font-weight: 800;
+}
+.admin-rename {
+  display: grid;
+  gap: 8px;
+}
+.admin-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+}
+.admin-check input {
+  width: 22px;
+  height: 22px;
+}
+.admin-games,
+.admin-log,
+.admin-report-notes,
+.admin-changes,
+.admin-reports {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-games li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+.admin-games li > span:nth-child(2),
+.admin-report-notes li,
+.admin-log li {
+  display: grid;
+}
+.admin-games small,
+.admin-report-notes small,
+.admin-log small,
+.admin-reports__head small {
+  color: var(--ink-soft);
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+.admin-log--full .card {
+  gap: 4px;
+  padding: 12px 14px;
+}
+.admin-log__what a {
+  color: var(--blue-lip);
+  font-weight: 800;
+}
+.admin-changes {
+  gap: 2px;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.admin-changes span {
+  color: var(--ink-soft);
+  font-weight: 800;
+}
+.admin-reports .card {
+  gap: 8px;
+}
+.admin-reports__head span {
+  display: grid;
+}
+.admin-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+}
+.admin-reports__actions {
+  flex-wrap: wrap;
+}
+.confirm-sheet {
+  display: grid;
+  gap: 12px;
+}
+.confirm-sheet p {
+  margin: 0;
+}
+
+/* "Report puzzle" after a round, and the suspended notice. */
+.report-btn {
+  justify-self: center;
+  margin-top: 6px;
+  font-size: 0.85rem;
+}
+.report-form,
+.report-done {
+  display: grid;
+  gap: 12px;
+}
+.report-form fieldset {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.report-form legend {
+  margin-bottom: 4px;
+  font-weight: 800;
+}
+.report-form__reason {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--lav);
+  color: var(--ink);
+  font-weight: 700;
+}
+.report-form textarea {
+  padding: 8px 10px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--lav);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+.auth-notice {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--pink);
+  color: #fff;
+  font-weight: 800;
+}

@@ -15,11 +15,12 @@ export function AuthProvider({ children }) {
     status: getToken() ? 'checking' : 'anonymous',
   }));
 
-  const signOutLocally = useCallback(() => {
+  const signOutLocally = useCallback((reason) => {
     setToken(null);
     disconnectEcho();
-    setState({ token: null, user: null, status: 'anonymous' });
+    setState({ token: null, user: null, status: 'anonymous', notice: reason === 'suspended' ? 'This account is suspended.' : null });
   }, []);
+  const dismissNotice = useCallback(() => setState((s) => ({ ...s, notice: null })), []);
 
   useEffect(() => {
     setUnauthorizedHandler(signOutLocally);
@@ -35,6 +36,7 @@ export function AuthProvider({ children }) {
       setState({ token, user, status: 'authed' });
     } catch (err) {
       if (err?.status === 401) signOutLocally();
+      else if (err?.code === 'account_suspended') signOutLocally('suspended');
       else setState((s) => ({ ...s, status: 'error' }));
     }
   }, [signOutLocally]);
@@ -96,10 +98,22 @@ export function AuthProvider({ children }) {
   }, [signOutLocally]);
 
   const value = useMemo(
-    () => ({ ...state, login, register, googleSignIn, enterAsGuest, logout, setXp, updateUser, retry: verify }),
-    [state, login, register, googleSignIn, enterAsGuest, logout, setXp, updateUser, verify],
+    () => ({ ...state, login, register, googleSignIn, enterAsGuest, logout, setXp, updateUser, retry: verify, dismissNotice }),
+    [state, login, register, googleSignIn, enterAsGuest, logout, setXp, updateUser, verify, dismissNotice],
   );
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {state.notice && (
+        <div className="auth-notice" role="alert">
+          <span>{state.notice}</span>
+          <button type="button" className="icon-btn" aria-label="Dismiss" onClick={dismissNotice}>
+            ✕
+          </button>
+        </div>
+      )}
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 /** The auth state, or null outside <AuthProvider> (for shared controls like the header). */

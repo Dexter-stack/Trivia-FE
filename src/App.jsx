@@ -21,6 +21,12 @@ const LeaderboardScreen = lazy(() => import('./screens/LeaderboardScreen'));
 const PracticeScreen = lazy(() => import('./screens/PracticeScreen'));
 const PuzzlesScreen = lazy(() => import('./admin/PuzzlesScreen'));
 const PuzzleEditScreen = lazy(() => import('./admin/PuzzleEditScreen'));
+const AdminOverviewScreen = lazy(() => import('./admin/AdminOverviewScreen'));
+const AdminDailyScreen = lazy(() => import('./admin/AdminDailyScreen'));
+const AdminPlayersScreen = lazy(() => import('./admin/AdminPlayersScreen'));
+const AdminPlayerScreen = lazy(() => import('./admin/AdminPlayerScreen'));
+const AdminReportsScreen = lazy(() => import('./admin/AdminReportsScreen'));
+const AdminLogScreen = lazy(() => import('./admin/AdminLogScreen'));
 
 /** Accounts and guests get the home screen (guests without account-only stats). A guest opening /?pin=CODE gets the join form. */
 function Home() {
@@ -132,6 +138,26 @@ function AppRoutes() {
           </RequireOnline>
         }
       />
+      {[
+        ['/admin', AdminOverviewScreen],
+        ['/admin/daily', AdminDailyScreen],
+        ['/admin/players', AdminPlayersScreen],
+        ['/admin/players/:id', AdminPlayerScreen],
+        ['/admin/reports', AdminReportsScreen],
+        ['/admin/log', AdminLogScreen],
+      ].map(([path, Screen]) => (
+        <Route
+          key={path}
+          path={path}
+          element={
+            <RequireOnline what="The admin area">
+              <RequireAdmin>
+                <Screen />
+              </RequireAdmin>
+            </RequireOnline>
+          }
+        />
+      ))}
       <Route
         path="/admin/puzzles"
         element={

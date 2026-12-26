@@ -28,7 +28,7 @@ export default function ChallengeButton({ source, askName = false, create = crea
             {challenge.roundsTotal}.
           </p>
         )}
-        <SharePanel text={challengeText(challenge)} label="Your challenge link" shareLabel="Send to friends" />
+        <SharePanel text={challengeText(challenge)} label="Your challenge link" shareLabel="Send to friends" kind="challenge" />
       </>
     );
   }

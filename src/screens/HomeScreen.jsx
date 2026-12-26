@@ -172,8 +172,8 @@ export default function HomeScreen({ api = homeApi }) {
           <span aria-hidden="true">📥 </span>Offline practice
         </Link>
         {isAdmin && (
-          <Link className="link-btn" to="/admin/puzzles">
-            Manage puzzles
+          <Link className="link-btn" to="/admin">
+            Admin
           </Link>
         )}
       </footer>

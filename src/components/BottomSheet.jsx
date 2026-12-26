@@ -10,6 +10,12 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 export default function BottomSheet({ open, onClose, title, dark = false, children }) {
   const sheetRef = useRef(null);
   const titleId = useId();
+  // The latest onClose, so a new handler each render doesn't re-run the
+  // focus effect (which would pull focus back to the first field mid-typing).
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
 
   useEffect(() => {
     if (!open) return undefined;
@@ -22,7 +28,7 @@ export default function BottomSheet({ open, onClose, title, dark = false, childr
     const onKey = (e) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onClose();
+        closeRef.current();
         return;
       }
       if (e.key !== 'Tab' || !sheet) return;
@@ -42,7 +48,7 @@ export default function BottomSheet({ open, onClose, title, dark = false, childr
       document.removeEventListener('keydown', onKey);
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
