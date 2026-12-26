@@ -25,6 +25,20 @@ describe('Home sponsored card', () => {
     expect(link).toHaveTextContent('Soon →');
   });
 
+  it('shows a live game\'s start time, and "soon" once that time has passed without a start', async () => {
+    const later = Date.now() + 60 * 60 * 1000;
+    const { unmount } = renderIn(<SponsoredLine load={vi.fn().mockResolvedValue(game({ status: 'scheduled', isLive: true, startsAt: later }))} />);
+    const link = await screen.findByRole('link', { name: /Acme Quiz Night/ });
+    expect(link.querySelector('small').textContent).toMatch(/· Live \d{1,2}:\d{2}\s?[ap]m$/i);
+    expect(link).toHaveTextContent('Join →');
+    unmount();
+
+    renderIn(<SponsoredLine load={vi.fn().mockResolvedValue(game({ status: 'scheduled', isLive: true, startsAt: Date.now() - 60_000 }))} />);
+    const waiting = await screen.findByRole('link', { name: /Acme Quiz Night/ });
+    expect(waiting.querySelector('small')).toHaveTextContent(/· Live soon$/);
+    expect(waiting).toHaveTextContent('Join →');
+  });
+
   it('shows nothing when there is none, or it can\'t load', async () => {
     const { container } = renderIn(<SponsoredLine load={vi.fn().mockRejectedValue(new Error('offline'))} />);
     await Promise.resolve();
@@ -54,5 +68,16 @@ describe('sponsored share text', () => {
     expect(sponsoredShareText({ title: 'Acme Quiz Night', brand: 'Acme Data', solved: 8, puzzles: 10, rank: 3, url: 'https://x.example/s', ended: true })).toBe(
       '🧩 Acme Quiz Night (sponsored by Acme Data): I solved 8/10 on Rebus Puzzle Game and finished #3. Play more at https://x.example/s',
     );
+  });
+});
+
+describe('games list: when a live game runs', () => {
+  it('gives the start time, or "starting soon" with no time or once the time has passed', async () => {
+    const { whenText } = await import('../screens/SponsoredGamesScreen');
+    const now = Date.parse('2026-12-26T16:00:00Z');
+    expect(whenText({ isLive: true, status: 'scheduled', startsAt: now + 3_600_000 }, now)).toMatch(/^Live game · starts /);
+    expect(whenText({ isLive: true, status: 'scheduled', startsAt: now - 60_000 }, now)).toBe('Live game · starting soon');
+    expect(whenText({ isLive: true, status: 'scheduled', startsAt: null }, now)).toBe('Live game · starting soon');
+    expect(whenText({ isLive: true, status: 'live', startsAt: now - 60_000 }, now)).toBe('Live game · playing now');
   });
 });

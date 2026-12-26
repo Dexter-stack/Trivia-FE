@@ -25,6 +25,11 @@ export async function fetchSponsoredLine() {
 
 const shortTime = (ms) => new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).format(ms);
 
+/** "6:30 pm", or "soon" with no time or once its time has passed (it waits for an admin to start it). */
+function liveWhen(game) {
+  return game.startsAt != null && game.startsAt > Date.now() ? shortTime(game.startsAt) : 'soon';
+}
+
 /** What the card's button says: a live game is joined before it starts. */
 function goText(game) {
   if (game.status === 'live') return 'Play';
@@ -53,7 +58,7 @@ export default function SponsoredLine({ load = fetchSponsoredLine }) {
         <b>{game.title}</b>
         <small>
           {game.brand ? `Sponsored by ${game.brand.name}` : ''}
-          {game.isLive && game.status === 'scheduled' ? ` · Live ${game.startsAt != null ? shortTime(game.startsAt) : 'soon'}` : ''}
+          {game.isLive && game.status === 'scheduled' ? ` · Live ${liveWhen(game)}` : ''}
           {game.prize ? ` · 🎁 ${game.prize}` : ''}
         </small>
       </span>
