@@ -4,12 +4,14 @@ import { levelProgress } from '../xp/xp';
 /**
  * Home's slim stats row (accounts): level and rank, coins, the daily
  * streak, and "Collect" while today's coins are waiting. A thin level bar
- * sits underneath. Level and coins open their sheets.
+ * sits underneath, labelled with the stars left to the next level. Level
+ * and coins open their sheets.
  */
 export default function StatsRow({ xp, wallet, streak, collecting, onLevel, onCoins, onCollect }) {
   const showLevel = xp?.eligible && xp.level != null;
   const progress = showLevel ? (levelProgress({ into: xp.into, forNext: xp.forNext }) ?? 0) : null;
   const canCollect = wallet && !wallet.dailyLogin.claimedToday;
+  const toNext = showLevel && xp.forNext != null && xp.into != null ? Math.max(0, xp.forNext - xp.into) : null;
 
   return (
     <section className="stats" aria-label="Your stats">
@@ -57,6 +59,11 @@ export default function StatsRow({ xp, wallet, streak, collecting, onLevel, onCo
         >
           <span style={{ transform: `scaleX(${progress})` }} />
         </div>
+      )}
+      {toNext != null && (
+        <p className="stats__left">
+          {fmt(toNext)} ⭐ to level {xp.level + 1}
+        </p>
       )}
     </section>
   );

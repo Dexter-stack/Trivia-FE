@@ -3011,21 +3011,10 @@ a {
   font-family: var(--display);
   font-size: 1.05rem;
 }
-.daily-card__streak {
-  font-family: var(--body);
-  font-size: 0.9rem;
-  font-weight: 900;
-  color: var(--ink-soft);
-}
 
 .home-play {
   display: grid;
   gap: 10px;
-}
-.home-foot {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
 }
 
 /* Bottom sheets */
@@ -3782,9 +3771,6 @@ a {
 .home-competition:focus-visible {
   outline: 3px solid var(--yellow);
 }
-.home-foot {
-  flex-wrap: wrap;
-}
 .sheet__badges a {
   color: inherit;
 }
@@ -4122,4 +4108,293 @@ a {
   min-width: 0;
   width: 100%;
   max-width: 100%;
+}
+
+/* ---------- Home redesign: play buttons, rank card, bottom bar, Profile ---------- */
+/* Tap targets on the tab screens: at least 44 px. */
+.home-head .topbar__btn,
+.topbar--tab .topbar__btn,
+.sheet__close {
+  width: 44px;
+  height: 44px;
+}
+.stats__chip,
+.stats__collect {
+  min-height: 44px;
+}
+.stats__left {
+  margin: -2px 0 0;
+  color: var(--on-dark-soft);
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Leaderboard tabs and filters, and the guest's Sign up: 44 px to tap. */
+.board-tabs__tab,
+.board-scopes__btn {
+  min-height: 44px;
+}
+.home-guest a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-block: -12px;
+  padding-inline: 2px;
+}
+
+/* Today's puzzle stands out until it's done. */
+.daily-card--main {
+  border: 3px solid var(--yellow);
+  box-shadow:
+    0 0 0 4px rgba(255, 201, 77, 0.25),
+    0 6px 0 var(--lav-2);
+}
+.daily-card--done {
+  display: grid;
+  justify-content: stretch;
+  gap: 10px;
+  padding: 12px 14px;
+}
+.daily-card__next {
+  margin: 2px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.daily-card__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.daily-card__actions .btn {
+  min-height: 44px;
+}
+
+/* Play solo is the main button; Host and Join sit side by side under it. */
+.home-play__main {
+  flex-direction: column;
+  gap: 2px;
+  min-height: 78px;
+  padding-block: 10px;
+}
+.home-play__label {
+  font-size: 1.45rem;
+  line-height: 1.1;
+}
+.home-play__sub {
+  font-family: var(--body);
+  font-size: 0.85rem;
+  font-weight: 800;
+  opacity: 0.75;
+}
+.home-play__pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.home-play__side {
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 8px 6px;
+  font-size: 1.05rem;
+  line-height: 1.1;
+  white-space: normal;
+  text-align: center;
+}
+.home-play__side > span[aria-hidden] {
+  font-size: 1.2rem;
+}
+
+/* This week's rank (a link to the board). */
+.rank-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 14px;
+  text-decoration: none;
+  box-shadow: 0 4px 0 var(--lav-2);
+}
+.rank-card:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 3px;
+}
+.rank-card__icon {
+  font-size: 1.5rem;
+}
+.rank-card__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.rank-card__title {
+  font-family: var(--display);
+  font-size: 1.1rem;
+  line-height: 1.15;
+}
+.rank-card__sub {
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rank-card__go {
+  color: var(--ink-soft);
+  font-size: 1.6rem;
+  font-weight: 900;
+}
+
+/* The fixed bottom bar (Home, Leaderboard, Profile), above the safe area. */
+.bottom-nav {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 4px 8px env(safe-area-inset-bottom);
+  background: var(--bg-deep);
+  box-shadow: 0 -2px 0 var(--panel-2);
+}
+@media (min-width: 481px) {
+  .bottom-nav {
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+  }
+}
+.bottom-nav__tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  border-radius: var(--radius-md);
+  color: var(--on-dark-soft);
+  font-size: 0.78rem;
+  font-weight: 900;
+  text-decoration: none;
+}
+.bottom-nav__icon {
+  font-size: 1.3rem;
+  line-height: 1;
+  filter: grayscale(0.7);
+  opacity: 0.8;
+}
+.bottom-nav__tab.is-on {
+  color: var(--yellow);
+}
+.bottom-nav__tab.is-on .bottom-nav__icon {
+  filter: none;
+  opacity: 1;
+}
+.bottom-nav__tab:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: -3px;
+}
+/* Room for the bar under the page, and the update toast above it. */
+.has-tabs .app {
+  padding-bottom: calc(24px + 64px + env(safe-area-inset-bottom));
+}
+.has-tabs .update-toast {
+  bottom: calc(76px + env(safe-area-inset-bottom));
+}
+
+/* Profile */
+.profile-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.profile-head__text {
+  min-width: 0;
+}
+.profile-head__name {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.4rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.profile-head__sub,
+.profile-note {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+.profile-note {
+  margin-top: 8px;
+}
+.profile-sub {
+  margin: 0 0 8px;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.1rem;
+}
+.profile-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.profile-stat {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px 4px;
+  border-radius: var(--radius-md);
+  background: var(--lav);
+  color: var(--ink);
+  text-align: center;
+}
+.profile-stat b {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+.profile-stat span {
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+.profile-links {
+  display: grid;
+  gap: 8px;
+}
+.profile-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 16px;
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  color: var(--on-dark);
+  font-weight: 900;
+  text-decoration: none;
+}
+.profile-link::after {
+  content: '›';
+  margin-left: auto;
+  color: var(--on-dark-soft);
+  font-size: 1.4rem;
+}
+.profile-link:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 3px;
 }

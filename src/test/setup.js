@@ -39,6 +39,13 @@ vi.mock('../competition/CompetitionLine', async (importOriginal) => {
   return { ...real, fetchCompetitionLine: vi.fn(() => Promise.reject(new Error('No network in tests'))) };
 });
 
+// Home's weekly rank card loads GET /api/leaderboards/weekly: off the network
+// too (the card stays hidden). Its own tests pass a loader.
+vi.mock('../home/WeeklyRankCard', async (importOriginal) => {
+  const real = await importOriginal();
+  return { ...real, fetchWeeklyRank: vi.fn(() => Promise.reject(new Error('No network in tests'))) };
+});
+
 // Online unless a test goes offline (navigator.onLine plus the window event).
 export function setOnline(online) {
   Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => online });

@@ -84,10 +84,11 @@ describe('admin puzzle screens', () => {
     expect(adminApi.listPuzzles).not.toHaveBeenCalled();
   });
 
-  it('lists puzzles from Home, and filters them', async () => {
+  it('lists puzzles from Profile, and filters them', async () => {
     const user = userEvent.setup();
     adminApi.listPuzzles.mockResolvedValue({ puzzles: [cab, { ...cab, id: 8, answer: 'OLD', active: false }], page: 1, lastPage: 1, total: 2 });
     renderApp('/');
+    await user.click(await screen.findByRole('link', { name: 'Profile' }));
     await user.click(await screen.findByRole('link', { name: 'Admin' }));
     await user.click(await screen.findByRole('link', { name: 'Puzzles' }));
 

@@ -22,7 +22,7 @@ function useBadges(open, load) {
   return badges;
 }
 
-const fetchBadgeList = async () => (await apiRequest('/api/badges'))?.data ?? [];
+export const fetchBadgeList = async () => (await apiRequest('/api/badges'))?.data ?? [];
 
 /** Stars to the next level, total stars, the next rank, badges, and the star leaderboard. */
 export function LevelSheet({ open, onClose, xp, loadBadges = fetchBadgeList }) {
