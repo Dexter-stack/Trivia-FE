@@ -14,7 +14,23 @@
 //   PUT   /api/admin/daily/{date} {puzzle_id}           -> { data: [day] }
 //   POST  /api/admin/daily/{date}/move {direction: up|down} -> { data: [day] }
 //   POST  /api/admin/puzzles/{id}/approve | /reject     -> { data: puzzle }
-import { apiRequest } from './client';
+//
+// Team competitions and groups:
+//   GET   /api/admin/competitions                       -> { data: [row], meta: {types, categories, seconds, …} }
+//   POST  /api/admin/competitions {…}                   -> { data: competition }
+//   GET   /api/admin/competitions/{id}                  -> { data: competition }
+//   PATCH /api/admin/competitions/{id} {…}              -> { data: competition }  (only name, prize, sponsor once live)
+//   POST  /api/admin/competitions/{id}/duplicate | /reshuffle | /schedule | /cancel {reason}
+//   POST  /api/admin/competitions/{id}/logo (multipart logo) · DELETE …/logo
+//   GET   /api/admin/competitions/{id}/entries?search   -> { data: { rows, groups } }
+//   POST  /api/admin/competitions/{id}/entries/{entry}/disqualify {reason} | /reinstate
+//   GET   /api/admin/competitions/{id}/export           -> text/csv
+//   GET   /api/admin/groups?type&search&page            -> { data: [group], meta }
+//   POST  /api/admin/groups {type, name, parent_id?, state_key?} · PATCH /api/admin/groups/{id}
+//   POST  /api/admin/groups/{id}/merge {into_id}
+//   POST  /api/admin/groups/import {csv, dry_run?}      -> { data: { created, skipped, errors, rows, saved } } (422 with errors)
+import { ApiError, apiBaseUrl, apiRequest } from './client';
+import { getToken } from './token';
 
 const data = (body) => body?.data ?? body;
 const page = (body) => ({
@@ -60,6 +76,93 @@ export const moveDaily = async (date, direction) =>
 export const approvePuzzle = async (puzzleId) => data(await apiRequest(`/api/admin/puzzles/${id(puzzleId)}/approve`, { method: 'POST' }));
 export const rejectPuzzle = async (puzzleId) => data(await apiRequest(`/api/admin/puzzles/${id(puzzleId)}/reject`, { method: 'POST' }));
 
+export async function fetchCompetitions() {
+  const body = await apiRequest('/api/admin/competitions');
+  return { items: body?.data ?? [], meta: body?.meta ?? {} };
+}
+export const fetchCompetition = async (cid) => data(await apiRequest(`/api/admin/competitions/${id(cid)}`));
+export const createCompetition = async (fields) => data(await apiRequest('/api/admin/competitions', { method: 'POST', body: fields }));
+export const updateCompetition = async (cid, fields) =>
+  data(await apiRequest(`/api/admin/competitions/${id(cid)}`, { method: 'PATCH', body: fields }));
+const competitionAction = (action) => async (cid, body) =>
+  data(await apiRequest(`/api/admin/competitions/${id(cid)}/${action}`, { method: 'POST', ...(body ? { body } : {}) }));
+export const duplicateCompetition = competitionAction('duplicate');
+export const reshuffleCompetition = competitionAction('reshuffle');
+export const scheduleCompetition = competitionAction('schedule');
+export const cancelCompetition = async (cid, reason) => competitionAction('cancel')(cid, { reason });
+export const fetchEntries = async (cid, search = '') =>
+  data(await apiRequest(`/api/admin/competitions/${id(cid)}/entries${search ? `?search=${id(search)}` : ''}`));
+export const disqualifyEntry = async (cid, entryId, reason) =>
+  data(await apiRequest(`/api/admin/competitions/${id(cid)}/entries/${id(entryId)}/disqualify`, { method: 'POST', body: { reason } }));
+export const reinstateEntry = async (cid, entryId) =>
+  data(await apiRequest(`/api/admin/competitions/${id(cid)}/entries/${id(entryId)}/reinstate`, { method: 'POST' }));
+export const removeLogo = async (cid) => data(await apiRequest(`/api/admin/competitions/${id(cid)}/logo`, { method: 'DELETE' }));
+
+/** Multipart or file responses, which apiRequest (JSON only) doesn't do. */
+async function rawRequest(path, init = {}) {
+  const root = (apiBaseUrl() || '').replace(/\/+$/, '');
+  const headers = { Accept: init.accept ?? 'application/json' };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let response;
+  try {
+    response = await fetch(`${root}${path}`, { method: init.method ?? 'GET', headers, body: init.body });
+  } catch {
+    throw new ApiError('Could not reach the server. Check your connection.', 0);
+  }
+  if (!response.ok) {
+    let body = null;
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
+    }
+    const first = body?.errors ? Object.values(body.errors)[0]?.[0] : null;
+    throw new ApiError(first ?? body?.message ?? `Request failed (${response.status}).`, response.status, body?.errors);
+  }
+  return response;
+}
+
+export async function uploadLogo(cid, file) {
+  const form = new FormData();
+  form.append('logo', file);
+  return data(await (await rawRequest(`/api/admin/competitions/${id(cid)}/logo`, { method: 'POST', body: form })).json());
+}
+
+/** Downloads the results CSV (a link can't send the token). */
+export async function downloadResults(cid, code) {
+  const blob = await (await rawRequest(`/api/admin/competitions/${id(cid)}/export`, { accept: 'text/csv' })).blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `competition-${code}.csv`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function fetchGroups({ type = '', search = '', page: p = 1, perPage = 50 } = {}) {
+  const q = new URLSearchParams({ page: String(p), per_page: String(perPage) });
+  if (type) q.set('type', type);
+  if (search) q.set('search', search);
+  return page(await apiRequest(`/api/admin/groups?${q}`));
+}
+export const createGroup = async (fields) => data(await apiRequest('/api/admin/groups', { method: 'POST', body: fields }));
+export const updateGroup = async (gid, fields) => data(await apiRequest(`/api/admin/groups/${id(gid)}`, { method: 'PATCH', body: fields }));
+export const mergeGroup = async (gid, intoId) =>
+  data(await apiRequest(`/api/admin/groups/${id(gid)}/merge`, { method: 'POST', body: { into_id: Number(intoId) } }));
+
+/** An import with errors comes back as 422 with the same report: return it either way. */
+export async function importGroups(csv, dryRun) {
+  try {
+    return data(await apiRequest('/api/admin/groups/import', { method: 'POST', body: { csv, dry_run: dryRun } }));
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 422 && err.data?.data?.errors) return err.data.data;
+    throw err;
+  }
+}
+
 /** The whole admin API, for screens to take as a prop (tests pass fakes). */
 export const adminApi = {
   overview: fetchOverview,
@@ -76,4 +179,23 @@ export const adminApi = {
   moveDaily,
   approve: approvePuzzle,
   reject: rejectPuzzle,
+  competitions: fetchCompetitions,
+  competition: fetchCompetition,
+  createCompetition,
+  updateCompetition,
+  duplicateCompetition,
+  reshuffleCompetition,
+  scheduleCompetition,
+  cancelCompetition,
+  entries: fetchEntries,
+  disqualify: disqualifyEntry,
+  reinstate: reinstateEntry,
+  uploadLogo,
+  removeLogo,
+  downloadResults,
+  groups: fetchGroups,
+  createGroup,
+  updateGroup,
+  mergeGroup,
+  importGroups,
 };

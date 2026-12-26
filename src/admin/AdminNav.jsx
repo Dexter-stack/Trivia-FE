@@ -6,6 +6,8 @@ const TABS = [
   { to: '/admin/daily', label: 'Daily' },
   { to: '/admin/players', label: 'Players' },
   { to: '/admin/reports', label: 'Reports' },
+  { to: '/admin/competitions', label: 'Competitions' },
+  { to: '/admin/groups', label: 'Groups' },
   { to: '/admin/log', label: 'Log' },
 ];
 

@@ -9,6 +9,7 @@ import BottomSheet from '../components/BottomSheet';
 import RejoinCard from '../components/RejoinCard';
 import { HeaderControls } from '../components/TopBar';
 import DailyCard, { useDaily } from '../daily/DailyCard';
+import CompetitionLine, { fetchCompetitionLine } from '../competition/CompetitionLine';
 import HostMatchForm from '../multiplayer/HostMatchForm';
 import StatsRow from '../home/StatsRow';
 import { CoinsSheet, HostNeedsAccount, LevelSheet } from '../home/HomeSheets';
@@ -143,6 +144,7 @@ export default function HomeScreen({ api = homeApi }) {
 
       {user && <RejoinCard userId={user.id} />}
       <DailyCard day={day} />
+      <CompetitionLine load={fetchCompetitionLine} />
 
       <nav className="home-play" aria-label="Play">
         <Link className="btn btn--yellow btn--block" to="/solo">
@@ -167,6 +169,9 @@ export default function HomeScreen({ api = homeApi }) {
       <footer className="home-foot">
         <Link className="link-btn" to="/leaderboard">
           <span aria-hidden="true">🏆 </span>Leaderboard
+        </Link>
+        <Link className="link-btn" to="/competitions">
+          <span aria-hidden="true">🏅 </span>Competitions
         </Link>
         <Link className="link-btn" to="/practice">
           <span aria-hidden="true">📥 </span>Offline practice

@@ -1,11 +1,32 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { apiRequest } from '../api/client';
 import BottomSheet from '../components/BottomSheet';
 import { LevelBar } from '../xp/XpCard';
 import CoinCount from '../coins/CoinCount';
 import { fmt } from '../ui/look';
 
-/** Stars to the next level, total stars, the next rank, and the star leaderboard. */
-export function LevelSheet({ open, onClose, xp }) {
+/** The account's badges (competition wins), loaded when the level sheet opens. */
+function useBadges(open, load) {
+  const [badges, setBadges] = useState([]);
+  useEffect(() => {
+    if (!open) return undefined;
+    let live = true;
+    load()
+      .then((b) => live && setBadges(b))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [open, load]);
+  return badges;
+}
+
+const fetchBadgeList = async () => (await apiRequest('/api/badges'))?.data ?? [];
+
+/** Stars to the next level, total stars, the next rank, badges, and the star leaderboard. */
+export function LevelSheet({ open, onClose, xp, loadBadges = fetchBadgeList }) {
+  const badges = useBadges(open, loadBadges);
   if (!xp) return null;
   const toNext = xp.forNext != null && xp.into != null ? Math.max(0, xp.forNext - xp.into) : null;
   return (
@@ -28,6 +49,24 @@ export function LevelSheet({ open, onClose, xp }) {
           <li>You hold the top rank!</li>
         )}
       </ul>
+      {badges.length > 0 && (
+        <>
+          <h3 className="sheet__sub">Badges</h3>
+          <ul className="sheet__facts sheet__badges">
+            {badges.map((b) => (
+              <li key={`${b.kind}-${b.competition}`}>
+                {b.competition ? (
+                  <Link to={`/competitions/${b.competition}`} onClick={onClose}>
+                    {b.label}
+                  </Link>
+                ) : (
+                  b.label
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <Link className="btn btn--blue btn--block" to="/leaderboard?board=weekly" onClick={onClose}>
         <span aria-hidden="true">🏆 </span>Star leaderboard
       </Link>
