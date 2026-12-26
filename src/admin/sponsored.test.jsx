@@ -87,9 +87,10 @@ function fakeApi(extra = {}) {
 }
 
 describe('admin brands', () => {
-  it('turns away SVG and files over 2 MB before uploading', () => {
+  it('turns away SVG and files over 6 MB before uploading', () => {
     expect(logoProblem(new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' }))).toMatch(/no SVG/);
-    expect(logoProblem({ type: 'image/png', size: 3 * 1024 * 1024 })).toMatch(/2 MB/);
+    expect(logoProblem({ type: 'image/png', size: 6 * 1024 * 1024 + 1 })).toMatch(/6 MB/);
+    expect(logoProblem({ type: 'image/jpeg', size: 5 * 1024 * 1024 })).toBeNull();
     expect(logoProblem(new File(['x'], 'logo.webp', { type: 'image/webp' }))).toBeNull();
   });
 

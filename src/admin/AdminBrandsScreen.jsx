@@ -4,7 +4,7 @@ import BottomSheet from '../components/BottomSheet';
 import { adminApi } from '../api/admin';
 
 const TYPES = ['image/png', 'image/jpeg', 'image/webp'];
-const MAX_BYTES = 2 * 1024 * 1024;
+const MAX_BYTES = 6 * 1024 * 1024;
 const HEX = /^#[0-9A-F]{6}$/i;
 const first = (e) => (Array.isArray(e) ? e[0] : e);
 
@@ -12,7 +12,7 @@ const first = (e) => (Array.isArray(e) ? e[0] : e);
 export function logoProblem(file) {
   if (!file) return null;
   if (!TYPES.includes(file.type)) return 'Use a PNG, JPG or WebP image (no SVG).';
-  if (file.size > MAX_BYTES) return 'The logo can be at most 2 MB.';
+  if (file.size > MAX_BYTES) return 'The logo can be at most 6 MB.';
   return null;
 }
 
@@ -186,7 +186,7 @@ function BrandSheet({ api, brand, open, onClose, onDone }) {
           <input value={form.contact} onChange={set('contact')} maxLength={300} />
         </label>
         <div className="field admin-brand-logo">
-          <span>Logo (PNG, JPG or WebP, up to 2 MB; resized to 512 px)</span>
+          <span>Logo (PNG, JPG or WebP, up to 6 MB; resized to 512 px)</span>
           <div className="admin-brand-logo__preview" style={HEX.test(form.colour) ? { '--brand': form.colour } : undefined}>
             {shown ? <img src={shown} alt="Logo preview" /> : <span className="admin-muted">No logo</span>}
             {preview && <small>Preview: uploads when you save</small>}
