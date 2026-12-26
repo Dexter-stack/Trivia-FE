@@ -43,7 +43,7 @@ const pwa = VitePWA({
   },
   workbox: {
     globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}', 'assets/*-latin-*.woff2', 'assets/*-latin-ext-*.woff2'],
-    globIgnores: ['og-image.png', '**/PuzzleEditScreen-*.js', '**/PuzzlesScreen-*.js', '**/RoomScreen-*.js', '**/LeaderboardScreen-*.js', '**/adminPuzzles-*.js', '**/Admin*Screen-*.js', '**/admin-*.js', '**/AdminNav-*.js', '**/ConfirmSheet-*.js', '**/PuzzlePreview-*.js', '**/adminFormat-*.js'],
+    globIgnores: ['og-image.png', '**/PuzzleEditScreen-*.js', '**/PuzzlesScreen-*.js', '**/RoomScreen-*.js', '**/LeaderboardScreen-*.js', '**/adminPuzzles-*.js', '**/Admin*Screen-*.js', '**/admin-*.js', '**/AdminNav-*.js', '**/ConfirmSheet-*.js', '**/PuzzlePreview-*.js', '**/adminFormat-*.js', '**/Competition*Screen-*.js', '**/competitions-*.js', '**/competitionFormat-*.js'],
     navigateFallback: '/index.html',
     navigateFallbackDenylist: [/^\/api\//],
     cleanupOutdatedCaches: true,

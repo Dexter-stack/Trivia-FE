@@ -33,6 +33,12 @@ vi.mock('../api/coins', async (importOriginal) => ({
   fetchCoins: vi.fn(() => Promise.reject(new Error('No network in tests'))),
 }));
 
+// Home's competition line and the level sheet's badges: off the network too.
+vi.mock('../competition/CompetitionLine', async (importOriginal) => {
+  const real = await importOriginal();
+  return { ...real, fetchCompetitionLine: vi.fn(() => Promise.reject(new Error('No network in tests'))) };
+});
+
 // Online unless a test goes offline (navigator.onLine plus the window event).
 export function setOnline(online) {
   Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => online });

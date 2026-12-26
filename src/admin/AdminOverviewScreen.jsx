@@ -95,8 +95,8 @@ export default function AdminOverviewScreen({ api = adminApi }) {
               {Object.keys(MODE_LABELS).map((m) => (
                 <li key={m}>
                   <span>{MODE_LABELS[m]}</span>
-                  <span className="admin-bars__bar" style={{ '--w': `${o.games.total ? (o.games[m] / o.games.total) * 100 : 0}%` }} aria-hidden="true" />
-                  <b>{fmt(o.games[m])}</b>
+                  <span className="admin-bars__bar" style={{ '--w': `${o.games.total ? ((o.games[m] ?? 0) / o.games.total) * 100 : 0}%` }} aria-hidden="true" />
+                  <b>{fmt(o.games[m] ?? 0)}</b>
                 </li>
               ))}
             </ul>

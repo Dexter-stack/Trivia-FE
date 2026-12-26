@@ -27,6 +27,11 @@ const AdminPlayersScreen = lazy(() => import('./admin/AdminPlayersScreen'));
 const AdminPlayerScreen = lazy(() => import('./admin/AdminPlayerScreen'));
 const AdminReportsScreen = lazy(() => import('./admin/AdminReportsScreen'));
 const AdminLogScreen = lazy(() => import('./admin/AdminLogScreen'));
+const AdminCompetitionsScreen = lazy(() => import('./admin/AdminCompetitionsScreen'));
+const AdminCompetitionScreen = lazy(() => import('./admin/AdminCompetitionScreen'));
+const AdminGroupsScreen = lazy(() => import('./admin/AdminGroupsScreen'));
+const CompetitionsScreen = lazy(() => import('./screens/CompetitionsScreen'));
+const CompetitionScreen = lazy(() => import('./screens/CompetitionScreen'));
 
 /** Accounts and guests get the home screen (guests without account-only stats). A guest opening /?pin=CODE gets the join form. */
 function Home() {
@@ -95,6 +100,23 @@ function AppRoutes() {
           </RequireOnline>
         }
       />
+      {/* Team competitions: anyone can look; playing needs an account. */}
+      <Route
+        path="/competitions"
+        element={
+          <RequireOnline what="Competitions">
+            <CompetitionsScreen />
+          </RequireOnline>
+        }
+      />
+      <Route
+        path="/competitions/:code"
+        element={
+          <RequireOnline what="A competition">
+            <CompetitionScreen />
+          </RequireOnline>
+        }
+      />
       {/* Challenge links: anyone can play, signed-out friends as guests. */}
       <Route
         path="/c/:code"
@@ -145,6 +167,10 @@ function AppRoutes() {
         ['/admin/players/:id', AdminPlayerScreen],
         ['/admin/reports', AdminReportsScreen],
         ['/admin/log', AdminLogScreen],
+        ['/admin/competitions', AdminCompetitionsScreen],
+        ['/admin/competitions/new', AdminCompetitionScreen],
+        ['/admin/competitions/:id', AdminCompetitionScreen],
+        ['/admin/groups', AdminGroupsScreen],
       ].map(([path, Screen]) => (
         <Route
           key={path}

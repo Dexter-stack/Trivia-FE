@@ -1,4 +1,5 @@
-// /api/og?code={code}: the 1200x630 share image for a challenge, drawn from
+// /api/og?code={code}: the 1200x630 share image for a challenge (or
+// ?competition={code}&group={id} for a competition), drawn from
 // the server's challenge (so it can't be made to say anything else). Falls
 // back to the site's usual share image.
 //
@@ -7,6 +8,7 @@
 import { readFile } from 'node:fs/promises';
 import { ImageResponse } from '@vercel/og';
 import { loadChallenge } from './_lib/challengeMeta.js';
+import { competitionTree, loadCompetition } from './_lib/competitionMeta.js';
 import { ogTree } from './_lib/ogTree.js';
 
 export const config = { runtime: 'nodejs' };
@@ -23,10 +25,17 @@ const loadFonts = () =>
 /** The image for request.url's ?code, or a redirect to the default share image. */
 export async function render(request, { apiUrl = process.env.VITE_API_URL, fetchImpl = fetch } = {}) {
   const url = new URL(request.url);
-  const challenge = await loadChallenge(url.searchParams.get('code'), { apiUrl, fetchImpl });
-  if (!challenge) return Response.redirect(new URL('/og-image.png', url.origin), 302);
+  let tree = null;
+  if (url.searchParams.has('competition')) {
+    const competition = await loadCompetition(url.searchParams.get('competition'), url.searchParams.get('group'), { apiUrl, fetchImpl });
+    tree = competition ? competitionTree(competition) : null;
+  } else {
+    const challenge = await loadChallenge(url.searchParams.get('code'), { apiUrl, fetchImpl });
+    tree = challenge ? ogTree(challenge) : null;
+  }
+  if (!tree) return Response.redirect(new URL('/og-image.png', url.origin), 302);
 
-  return new ImageResponse(ogTree(challenge), {
+  return new ImageResponse(tree, {
     width: 1200,
     height: 630,
     fonts: await loadFonts(),

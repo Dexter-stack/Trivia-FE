@@ -306,8 +306,8 @@ function Intro({ challenge, signedIn, user, error, busy, onPlay }) {
   );
 }
 
-/** One round on the server's clock. Mount with key={round.number}. */
-function ChallengeRound({ code, round, roundsTotal, score, api, onOver }) {
+/** One round on the server's clock. Mount with key={round.number}. Competitions reuse it. */
+export function ChallengeRound({ code, round, roundsTotal, score, api, onOver }) {
   const [shown, setShown] = useState(score);
   const ending = useRef(false);
 
@@ -386,7 +386,8 @@ function ChallengeRound({ code, round, roundsTotal, score, api, onOver }) {
   );
 }
 
-function RoundOver({ code, round, outcome, roundsTotal, from, last, onNext }) {
+/** A round's verdict and answer. `report` says which round a report is about (default: this challenge's). */
+export function RoundOver({ code, round, outcome, roundsTotal, from, last, onNext, report = null }) {
   const tiles = useMemo(() => withColors(round.tiles), [round.tiles]);
   return (
     <main className="app">
@@ -405,7 +406,7 @@ function RoundOver({ code, round, outcome, roundsTotal, from, last, onNext }) {
           {plural(outcome.solved, 'puzzle')} solved · <span aria-hidden="true">★</span> {fmt(outcome.score)}
         </p>
       </section>
-      <AnswerReveal answer={outcome.reveal} round={round} report={{ mode: 'challenge', code, number: round.number }} />
+      <AnswerReveal answer={outcome.reveal} round={round} report={report ?? { mode: 'challenge', code, number: round.number }} />
       {outcome.correct && outcome.xp?.eligible && <XpCard entry={outcome.xp} from={from} />}
       <div className="grow" />
       <button type="button" className="btn btn--green btn--big btn--block" onClick={onNext}>
